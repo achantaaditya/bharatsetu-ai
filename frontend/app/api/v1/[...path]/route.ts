@@ -7,6 +7,19 @@ import {
   DEMO_IMPACT_METRICS
 } from "@/lib/demo-data";
 import { calculatePriorityScore } from "@/lib/priority";
+import {
+  sendOtp,
+  verifyOtp,
+  signSessionToken,
+  verifySessionToken,
+  normalizeIndianMobile
+} from "@/lib/server/otp-service";
+import {
+  getUserByMobile,
+  getUserById,
+  storePendingRegistration,
+  createOrUpdateUserFromMobile
+} from "@/lib/server/user-store";
 
 const BACKEND_URL = process.env.BACKEND_URL;
 
@@ -57,6 +70,32 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
       platform: "BharatSetu AI Production Serverless Engine",
       challenge: "PS-15: Viksit Bharat 2047 Open Innovation Challenge"
     });
+  }
+
+  // Auth / Me
+  if (endpoint === "auth/me") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value || "";
+    }
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+    const user = getUserById(payload.userId) || {
+      id: payload.userId,
+      email: payload.email || "citizen@bharatsetu.in",
+      full_name: payload.name || "Citizen of Bharat",
+      phone_number: payload.mobile,
+      role: payload.role || "CITIZEN",
+      is_active: true,
+      is_verified: true,
+      created_at: new Date().toISOString()
+    };
+    return NextResponse.json(user);
   }
 
   // Schemes & Services
@@ -154,7 +193,115 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     body = await req.json();
   } catch {}
 
-  // Auth
+  // Auth - OTP Endpoints
+  if (endpoint === "auth/send-otp") {
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
+    const mobile = body.mobile || body.phone || body.phone_number;
+    if (!mobile) {
+      return NextResponse.json({ success: false, error: "Please enter a valid Indian mobile number." }, { status: 400 });
+    }
+    try {
+      if (body.registrationData) {
+        storePendingRegistration(mobile, body.registrationData);
+      }
+      const res = await sendOtp(mobile, clientIp);
+      return NextResponse.json({
+        success: true,
+        message: "OTP sent successfully",
+        expiresIn: res.expiresIn,
+        resendAfter: res.resendAfter,
+        isDemoMode: res.isDemoMode
+      });
+    } catch (err: any) {
+      const isRateLimit = err.message?.includes("Too many") || err.message?.includes("wait");
+      return NextResponse.json(
+        { success: false, error: err.message },
+        { status: isRateLimit ? 429 : 400 }
+      );
+    }
+  }
+
+  if (endpoint === "auth/resend-otp") {
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
+    const mobile = body.mobile || body.phone || body.phone_number;
+    if (!mobile) {
+      return NextResponse.json({ success: false, error: "Please enter a valid Indian mobile number." }, { status: 400 });
+    }
+    try {
+      const res = await sendOtp(mobile, clientIp);
+      return NextResponse.json({
+        success: true,
+        message: "OTP sent successfully",
+        expiresIn: res.expiresIn,
+        resendAfter: res.resendAfter,
+        isDemoMode: res.isDemoMode
+      });
+    } catch (err: any) {
+      const isRateLimit = err.message?.includes("Too many") || err.message?.includes("wait");
+      return NextResponse.json(
+        { success: false, error: err.message },
+        { status: isRateLimit ? 429 : 400 }
+      );
+    }
+  }
+
+  if (endpoint === "auth/verify-otp") {
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
+    const mobile = body.mobile || body.phone || body.phone_number;
+    const otp = body.otp;
+
+    if (!mobile) {
+      return NextResponse.json({ success: false, error: "Please enter a valid Indian mobile number." }, { status: 400 });
+    }
+    if (!otp) {
+      return NextResponse.json({ success: false, error: "Please enter the 6-digit verification code." }, { status: 400 });
+    }
+
+    const result = await verifyOtp(mobile, otp, clientIp);
+    if (!result.success) {
+      const statusCode = result.errorCode === "RATE_LIMITED" ? 429 : 400;
+      return NextResponse.json(
+        { success: false, error: result.error, code: result.errorCode },
+        { status: statusCode }
+      );
+    }
+
+    const normalized = normalizeIndianMobile(mobile) || mobile;
+    const user = createOrUpdateUserFromMobile(normalized, body.registrationData);
+    const token = signSessionToken({
+      userId: user.id,
+      role: user.role,
+      mobile: user.phone_number,
+      email: user.email,
+      name: user.full_name
+    });
+
+    const response = NextResponse.json({
+      success: true,
+      user,
+      token,
+      access_token: token,
+      refresh_token: `ref-${Date.now()}`
+    });
+
+    response.cookies.set("bharatsetu_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 86400
+    });
+
+    return response;
+  }
+
+  if (endpoint === "auth/logout") {
+    const response = NextResponse.json({ success: true, message: "Logged out successfully" });
+    response.cookies.delete("bharatsetu_token");
+    return response;
+  }
+
+  // Auth - Password Login Fallback
   if (endpoint === "auth/login") {
     const email = body.email || "citizen@demo.local";
     const role = email.includes("officer") ? "OFFICER" : email.includes("admin") ? "ADMIN" : "CITIZEN";

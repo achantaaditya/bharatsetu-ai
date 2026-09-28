@@ -12,6 +12,7 @@ from app.models.complaint import (
 )
 from app.models.ai import AIConversation, AIMessage, AIRecommendation
 from app.models.common import Notification, AuditLog, Location
+from app.models.otp import OTPVerification
 
 __all__ = [
     "Base",
@@ -20,6 +21,7 @@ __all__ = [
     "Permission",
     "UserRole",
     "Profile",
+    "OTPVerification",
     "Department",
     "ServiceCategory",
     "Service",

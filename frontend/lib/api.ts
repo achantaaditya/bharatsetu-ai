@@ -171,6 +171,51 @@ class ApiClient {
 
   // Auth Endpoints
   auth = {
+    sendOtp: async (mobile: string, registrationData?: any) => {
+      return await this.request<{
+        success: boolean;
+        message: string;
+        expiresIn: number;
+        resendAfter: number;
+        isDemoMode?: boolean;
+      }>("/auth/send-otp", {
+        method: "POST",
+        body: JSON.stringify({ mobile, registrationData }),
+        timeoutMs: 5000,
+        skipFallback: true
+      });
+    },
+
+    resendOtp: async (mobile: string) => {
+      return await this.request<{
+        success: boolean;
+        message: string;
+        expiresIn: number;
+        resendAfter: number;
+        isDemoMode?: boolean;
+      }>("/auth/resend-otp", {
+        method: "POST",
+        body: JSON.stringify({ mobile }),
+        timeoutMs: 5000,
+        skipFallback: true
+      });
+    },
+
+    verifyOtp: async (mobile: string, otp: string, registrationData?: any) => {
+      return await this.request<{
+        success: boolean;
+        user: User;
+        token: string;
+        access_token?: string;
+        refresh_token?: string;
+      }>("/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ mobile, otp, registrationData }),
+        timeoutMs: 5000,
+        skipFallback: true
+      });
+    },
+
     login: async (credentials: any) => {
       try {
         return await this.request<any>("/auth/login", {

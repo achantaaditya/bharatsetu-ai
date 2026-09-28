@@ -63,3 +63,26 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse
+
+class SendOTPRequest(BaseModel):
+    mobile: str = Field(..., description="Indian mobile number with or without +91")
+
+class SendOTPResponse(BaseModel):
+    success: bool
+    message: str
+    expiresIn: int
+    resendAfter: int
+    isDemoMode: Optional[bool] = False
+
+class VerifyOTPRequest(BaseModel):
+    mobile: str = Field(..., description="Indian mobile number")
+    otp: str = Field(..., min_length=6, max_length=6, description="6-digit verification code")
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    state: Optional[str] = "Telangana"
+    district: Optional[str] = "Hyderabad"
+    preferred_language: Optional[str] = "en"
+    citizen_category: Optional[str] = "General Citizen"
+
+class ResendOTPRequest(BaseModel):
+    mobile: str = Field(..., description="Indian mobile number")

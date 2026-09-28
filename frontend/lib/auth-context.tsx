@@ -9,6 +9,9 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
+  sendOtp: (mobile: string, registrationData?: any) => Promise<{ success: boolean; message: string; expiresIn: number; resendAfter: number; isDemoMode?: boolean }>;
+  verifyOtp: (mobile: string, otp: string, registrationData?: any) => Promise<User>;
+  resendOtp: (mobile: string) => Promise<{ success: boolean; message: string; expiresIn: number; resendAfter: number; isDemoMode?: boolean }>;
   register: (data: any) => Promise<void>;
   logout: () => Promise<void>;
   switchDemoUser: (role: UserRole) => Promise<void>;
@@ -41,6 +44,9 @@ const AuthContext = createContext<AuthContextType>({
   token: null,
   loading: true,
   login: async () => {},
+  sendOtp: async () => ({ success: true, message: "", expiresIn: 300, resendAfter: 60 }),
+  verifyOtp: async () => ({} as User),
+  resendOtp: async () => ({ success: true, message: "", expiresIn: 300, resendAfter: 60 }),
   register: async () => {},
   logout: async () => {},
   switchDemoUser: async () => {},
@@ -221,6 +227,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
   };
 
+  const sendOtp = async (mobile: string, registrationData?: any) => {
+    return await api.auth.sendOtp(mobile, registrationData);
+  };
+
+  const resendOtp = async (mobile: string) => {
+    return await api.auth.resendOtp(mobile);
+  };
+
+  const verifyOtp = async (mobile: string, otp: string, registrationData?: any): Promise<User> => {
+    setLoading(true);
+    localStorage.removeItem("bharatsetu_explicit_logout");
+    try {
+      const res = await api.auth.verifyOtp(mobile, otp, registrationData);
+      const tokenVal = res.token || res.access_token || "";
+      localStorage.setItem("bharatsetu_token", tokenVal);
+      if (res.refresh_token) {
+        localStorage.setItem("bharatsetu_refresh", res.refresh_token);
+      }
+      localStorage.setItem("bharatsetu_user", JSON.stringify(res.user));
+      setToken(tokenVal);
+      setUser(res.user);
+      return res.user;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const switchDemoUser = async (role: UserRole) => {
     const creds = DEMO_CREDENTIALS[role] || DEMO_CREDENTIALS.CITIZEN;
     try {
@@ -274,7 +307,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, switchDemoUser, loginAsGuestCitizen, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        sendOtp,
+        verifyOtp,
+        resendOtp,
+        register,
+        logout,
+        switchDemoUser,
+        loginAsGuestCitizen,
+        refreshUser
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
