@@ -22,13 +22,20 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { OtpInput } from "@/components/OtpInput";
 
-function LoginForm() {
+export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { login, sendOtp, verifyOtp, resendOtp, switchDemoUser, loginAsGuestCitizen } = useAuth();
   const { t } = useLanguage();
 
-  const redirectPath = searchParams.get("redirect") || "/dashboard";
+  const [redirectPath, setRedirectPath] = useState("/dashboard");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const red = params.get("redirect");
+      if (red) setRedirectPath(red);
+    }
+  }, []);
 
   // Mode: "OTP" (primary) vs "PASSWORD" (secondary for admin/officer)
   const [authMode, setAuthMode] = useState<"OTP" | "PASSWORD">("OTP");
@@ -453,19 +460,5 @@ function LoginForm() {
         </div>
       </div>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <React.Suspense
-      fallback={
-        <div className="min-h-[calc(100vh-65px)] flex items-center justify-center p-4 bg-slate-50">
-          <div className="w-10 h-10 border-4 border-bharat-blue border-t-transparent rounded-full animate-spin" />
-        </div>
-      }
-    >
-      <LoginForm />
-    </React.Suspense>
   );
 }
