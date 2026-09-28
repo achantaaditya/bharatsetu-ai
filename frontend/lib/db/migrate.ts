@@ -28,8 +28,18 @@ export async function runDatabaseMigrations(): Promise<{
     };
   }
 
+  // Ensure SSL self-signed certificates from Supabase connection poolers are accepted
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+
+  let cleanConnStr = connectionString;
+  if (cleanConnStr.includes("sslmode=")) {
+    cleanConnStr = cleanConnStr.replace(/sslmode=[^&]*/, "sslmode=no-verify");
+  } else {
+    cleanConnStr += cleanConnStr.includes("?") ? "&sslmode=no-verify" : "?sslmode=no-verify";
+  }
+
   const pool = new Pool({
-    connectionString,
+    connectionString: cleanConnStr,
     ssl: { rejectUnauthorized: false }
   });
 
