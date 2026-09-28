@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getSmsProvider, isProductionEnvironment, isDemoModeAllowed } from "./sms-provider";
+import { getSmsProvider, isProductionEnvironment, isDemoModeAllowed, getSmsConfigAudit } from "./sms-provider";
 import { createAdminClient } from "../supabase/server";
 
 export interface OTPRecord {
@@ -291,6 +291,11 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
   const isProd = isProductionEnvironment();
   const demoAllowed = isDemoModeAllowed();
   const smsProvider = getSmsProvider();
+  const audit = getSmsConfigAudit();
+
+  console.log(
+    `[Safe Diagnostic Log] SMS_PROVIDER configured: ${audit.SMS_PROVIDER_configured} | SMS_API_KEY configured: ${audit.SMS_API_KEY_configured} | OTP_DEMO_MODE: ${audit.OTP_DEMO_MODE} | environment: production`
+  );
 
   // In production, refuse unconfigured SMS
   if (isProd && smsProvider.name === "none") {

@@ -497,6 +497,23 @@ export class MockSmsProvider implements SmsProvider {
 }
 
 /**
+ * Returns safe diagnostic audit status without exposing any secrets or keys.
+ */
+export function getSmsConfigAudit() {
+  const providerType = (process.env.SMS_PROVIDER || "").trim();
+  const apiKey = (process.env.SMS_API_KEY || process.env.FAST2SMS_API_KEY || "").trim();
+  const activeProvider = getSmsProvider();
+
+  return {
+    SMS_PROVIDER_configured: Boolean(providerType),
+    SMS_API_KEY_configured: Boolean(apiKey),
+    OTP_DEMO_MODE: process.env.OTP_DEMO_MODE === "true",
+    environment: isProductionEnvironment() ? "production" : "development",
+    active_provider: activeProvider.name
+  };
+}
+
+/**
  * Factory function to retrieve the configured SMS provider.
  * Guaranteed environment safety:
  * In production, returns real provider (Fast2SMS, MSG91, Twilio, Exotel) or UnconfiguredSmsProvider.
@@ -505,6 +522,7 @@ export class MockSmsProvider implements SmsProvider {
 export function getSmsProvider(): SmsProvider {
   const providerType = (process.env.SMS_PROVIDER || "").toLowerCase().trim();
   const isProd = isProductionEnvironment();
+  const fast2SmsKey = (process.env.SMS_API_KEY || process.env.FAST2SMS_API_KEY || "").trim();
 
   // 1. Direct match on configured real providers
   if (providerType === "fast2sms") {
@@ -520,10 +538,12 @@ export function getSmsProvider(): SmsProvider {
     return new ExotelSmsProvider();
   }
 
-  // 2. Auto-detect from provider-specific environment variables if SMS_PROVIDER is omitted
-  if (process.env.FAST2SMS_API_KEY || (process.env.SMS_API_KEY && process.env.SMS_API_KEY.length > 20 && !process.env.TWILIO_ACCOUNT_SID)) {
+  // 2. Auto-detect Fast2SMS if API key is present (handles both SMS_API_KEY and FAST2SMS_API_KEY)
+  if (fast2SmsKey && !process.env.TWILIO_ACCOUNT_SID && !process.env.MSG91_AUTH_KEY && !process.env.EXOTEL_API_KEY) {
     return new Fast2SmsProvider();
   }
+
+  // 3. Auto-detect from other provider-specific variables
   if (process.env.MSG91_AUTH_KEY) {
     return new Msg91Provider();
   }
@@ -534,11 +554,11 @@ export function getSmsProvider(): SmsProvider {
     return new ExotelSmsProvider();
   }
 
-  // 3. In local development only, if OTP_DEMO_MODE=true is explicitly set:
+  // 4. In local development only, if OTP_DEMO_MODE=true is explicitly set:
   if (!isProd && isDemoModeAllowed() && providerType === "mock") {
     return new MockSmsProvider();
   }
 
-  // 4. Default: Unconfigured provider that refuses to simulate SMS
+  // 5. Default: Unconfigured provider that refuses to simulate SMS
   return new UnconfiguredSmsProvider();
 }

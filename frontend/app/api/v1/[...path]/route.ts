@@ -202,12 +202,20 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
 
   // 10. Admin SMS Provider Diagnostics
   if (endpoint === "admin/sms-diagnostics" || endpoint === "auth/sms-status") {
-    const { getSmsProvider } = await import("@/lib/server/sms-provider");
+    const { getSmsProvider, getSmsConfigAudit } = await import("@/lib/server/sms-provider");
     const diagnostics = getSmsProvider().getDiagnostics();
+    const audit = getSmsConfigAudit();
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
       platform: "BharatSetu AI Production SMS Engine",
+      config_audit: {
+        "SMS_PROVIDER configured": audit.SMS_PROVIDER_configured,
+        "SMS_API_KEY configured": audit.SMS_API_KEY_configured,
+        "OTP_DEMO_MODE": audit.OTP_DEMO_MODE,
+        "environment": audit.environment,
+        "active_provider": audit.active_provider
+      },
       diagnostics
     });
   }
