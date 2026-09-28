@@ -3,6 +3,7 @@ import React from "react";
 interface LoadingSkeletonProps {
   rows?: number;
   count?: number;
+  variant?: string;
 }
 
 export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({ rows = 4, count }) => {

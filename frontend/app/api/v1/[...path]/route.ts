@@ -49,6 +49,16 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
 
   const endpoint = path.join("/");
 
+  // Health check
+  if (endpoint === "health") {
+    return NextResponse.json({
+      status: "healthy",
+      timestamp: new Date().toISOString(),
+      platform: "BharatSetu AI Production Serverless Engine",
+      challenge: "PS-15: Viksit Bharat 2047 Open Innovation Challenge"
+    });
+  }
+
   // Schemes & Services
   if (endpoint === "schemes" || endpoint === "services") {
     return NextResponse.json(DEMO_SCHEMES);
