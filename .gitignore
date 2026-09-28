@@ -56,3 +56,4 @@ frontend/.env.local
 *.swo
 *~
 .vercel
+.env*

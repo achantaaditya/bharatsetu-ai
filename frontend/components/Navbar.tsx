@@ -14,7 +14,8 @@ import {
   FileText,
   Sparkles,
   Award,
-  ChevronDown
+  ChevronDown,
+  LogOut
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage, SupportedLanguage } from "@/lib/language-context";
@@ -233,7 +234,7 @@ export const Navbar: React.FC = () => {
                   href="/profile"
                   className="flex items-center space-x-2 text-xs font-medium text-slate-700 hover:text-slate-900"
                 >
-                  <div className="w-8 h-8 rounded-full bg-bharat-blue text-white flex items-center justify-center font-bold text-xs">
+                  <div className="w-8 h-8 rounded-full bg-bharat-blue text-white flex items-center justify-center font-bold text-xs shadow-xs">
                     {user.full_name ? user.full_name[0].toUpperCase() : "U"}
                   </div>
                   <div className="hidden xl:block text-left">
@@ -241,6 +242,16 @@ export const Navbar: React.FC = () => {
                     <p className="text-[10px] text-slate-500">{user.role}</p>
                   </div>
                 </Link>
+                <button
+                  onClick={async () => {
+                    await logout();
+                    router.push("/login");
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors ml-1"
+                  title="Sign Out of Citizen Session"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
               </div>
             ) : (
               <div className="flex items-center space-x-1.5">
