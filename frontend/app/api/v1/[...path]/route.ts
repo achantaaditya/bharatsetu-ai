@@ -200,6 +200,18 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
     return NextResponse.json(result, { status: result.success ? 200 : 500 });
   }
 
+  // 10. Admin SMS Provider Diagnostics
+  if (endpoint === "admin/sms-diagnostics" || endpoint === "auth/sms-status") {
+    const { getSmsProvider } = await import("@/lib/server/sms-provider");
+    const diagnostics = getSmsProvider().getDiagnostics();
+    return NextResponse.json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      platform: "BharatSetu AI Production SMS Engine",
+      diagnostics
+    });
+  }
+
   return NextResponse.json({ message: "BharatSetu API route active" });
 }
 
@@ -226,18 +238,22 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
         storePendingRegistration(mobile, body.registrationData);
       }
       const res = await sendOtp(mobile, clientIp);
-      return NextResponse.json({
+      const responseData: any = {
         success: true,
         message: "OTP sent successfully",
         expiresIn: res.expiresIn,
-        resendAfter: res.resendAfter,
-        isDemoMode: res.isDemoMode
-      });
+        resendAfter: res.resendAfter
+      };
+      if (res.isDemoMode) {
+        responseData.isDemoMode = true;
+      }
+      return NextResponse.json(responseData);
     } catch (err: any) {
       const isRateLimit = err.message?.includes("Too many") || err.message?.includes("wait");
+      const isUnconfigured = err.message?.includes("not configured");
       return NextResponse.json(
         { success: false, error: err.message },
-        { status: isRateLimit ? 429 : 400 }
+        { status: isRateLimit ? 429 : isUnconfigured ? 503 : 400 }
       );
     }
   }
@@ -250,20 +266,44 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     }
     try {
       const res = await sendOtp(mobile, clientIp);
-      return NextResponse.json({
+      const responseData: any = {
         success: true,
         message: "OTP sent successfully",
         expiresIn: res.expiresIn,
-        resendAfter: res.resendAfter,
-        isDemoMode: res.isDemoMode
-      });
+        resendAfter: res.resendAfter
+      };
+      if (res.isDemoMode) {
+        responseData.isDemoMode = true;
+      }
+      return NextResponse.json(responseData);
     } catch (err: any) {
       const isRateLimit = err.message?.includes("Too many") || err.message?.includes("wait");
+      const isUnconfigured = err.message?.includes("not configured");
       return NextResponse.json(
         { success: false, error: err.message },
-        { status: isRateLimit ? 429 : 400 }
+        { status: isRateLimit ? 429 : isUnconfigured ? 503 : 400 }
       );
     }
+  }
+
+  if (endpoint === "admin/sms-test") {
+    const { getSmsProvider } = await import("@/lib/server/sms-provider");
+    const mobile = body.mobile || body.phone;
+    if (!mobile) {
+      return NextResponse.json({ success: false, error: "Please provide a mobile number for diagnostic test." }, { status: 400 });
+    }
+    const provider = getSmsProvider();
+    const result = await provider.sendMessage(
+      mobile,
+      "BharatSetu AI gateway connectivity verification. Test transmission successful."
+    );
+    return NextResponse.json({
+      success: result.success,
+      provider: result.provider,
+      messageId: result.messageId || "N/A",
+      error: result.error,
+      status: result.success ? "ACCEPTED" : "FAILED"
+    });
   }
 
   if (endpoint === "auth/verify-otp") {

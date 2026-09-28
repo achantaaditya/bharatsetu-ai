@@ -220,13 +220,13 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {/* Verification Helper */}
-        {isDemoMode && otpStep === "OTP_VERIFY" && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center space-x-2">
-            <Info className="w-4 h-4 text-emerald-600 shrink-0" />
+        {/* Development-Only Mock SMS Helper */}
+        {process.env.NODE_ENV !== "production" && isDemoMode && otpStep === "OTP_VERIFY" && (
+          <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center space-x-2">
+            <Info className="w-4 h-4 text-amber-600 shrink-0" />
             <div>
-              <span className="font-bold">Verification Notice: </span>
-              <span>For test authentication, enter OTP <code className="bg-emerald-100 px-1.5 py-0.5 rounded font-mono font-bold">123456</code></span>
+              <span className="font-bold">[DEVELOPMENT ONLY]: </span>
+              <span>Local mock SMS active.</span>
             </div>
           </div>
         )}

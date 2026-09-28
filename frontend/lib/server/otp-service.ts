@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import { getSmsProvider } from "./sms-provider";
+import { getSmsProvider, isProductionEnvironment, isDemoModeAllowed } from "./sms-provider";
+import { createAdminClient } from "../supabase/server";
 
 export interface OTPRecord {
   id: string;
@@ -8,6 +9,7 @@ export interface OTPRecord {
   salt: string;
   expiresAt: number; // Unix ms
   attempts: number;
+  maxAttempts: number;
   verified: boolean;
   createdAt: number; // Unix ms
   lastSentAt: number; // Unix ms
@@ -23,7 +25,7 @@ export interface SendOTPResult {
   message: string;
   expiresIn: number; // seconds
   resendAfter: number; // seconds
-  isDemoMode?: boolean;
+  isDemoMode?: boolean; // Permitted ONLY in local development
 }
 
 export interface VerifyOTPResult {
@@ -32,8 +34,7 @@ export interface VerifyOTPResult {
   errorCode?: "INVALID_MOBILE" | "EXPIRED" | "TOO_MANY_ATTEMPTS" | "INCORRECT" | "RATE_LIMITED";
 }
 
-// Memory store for OTP records and rate limiting
-// Cleaned up periodically
+// In-memory fallback and performance acceleration cache
 const otpStore = new Map<string, OTPRecord>();
 const rateLimitStore = new Map<string, RateLimitBucket>();
 
@@ -43,9 +44,7 @@ const MAX_VERIFICATION_ATTEMPTS = 5;
 const MAX_SENDS_PER_15MIN = 5;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
-const JWT_SECRET = process.env.JWT_SECRET || "bharatsetu_super_secret_jwt_key_2047_viksit_bharat";
-const IS_DEMO_MODE = process.env.DEMO_MODE === "true" || process.env.NODE_ENV !== "production";
-const DEMO_OTP = process.env.DEMO_OTP || "123456";
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET || "bharatsetu_super_secret_jwt_key_2047_viksit_bharat";
 
 /**
  * Validates and formats an Indian mobile number.
@@ -59,7 +58,6 @@ const DEMO_OTP = process.env.DEMO_OTP || "123456";
  */
 export function normalizeIndianMobile(raw: string): string | null {
   if (!raw || typeof raw !== "string") return null;
-  // Remove all non-digits except initial '+'
   const digitsOnly = raw.replace(/\D/g, "");
   
   let tenDigit = "";
@@ -73,7 +71,7 @@ export function normalizeIndianMobile(raw: string): string | null {
     return null;
   }
 
-  // Must begin with 6, 7, 8, or 9 for valid Indian mobile allocation
+  // Must begin with 6, 7, 8, or 9 for valid Indian mobile allocation (DoT standards)
   if (!/^[6-9]\d{9}$/.test(tenDigit)) {
     return null;
   }
@@ -96,7 +94,6 @@ export function maskMobileNumber(mobile: string): string {
  * Strictly uses crypto.randomInt (never Math.random).
  */
 export function generateSecureOtp(): string {
-  // crypto.randomInt is uniform and cryptographically secure
   const code = crypto.randomInt(100000, 1000000);
   return code.toString();
 }
@@ -154,6 +151,93 @@ export function checkRateLimit(key: string, type: "send" | "verify"): { allowed:
 }
 
 /**
+ * Saves OTP record to Supabase PostgreSQL database `public.otp_verifications`.
+ */
+async function persistOtpToDatabase(record: OTPRecord): Promise<void> {
+  try {
+    const supabase = createAdminClient();
+    if (!supabase) return;
+
+    await supabase.from("otp_verifications").insert({
+      id: record.id.startsWith("otp-") ? crypto.randomUUID() : record.id,
+      mobile: record.mobile,
+      otp_hash: record.otpHash,
+      salt: record.salt,
+      expires_at: new Date(record.expiresAt).toISOString(),
+      attempts: record.attempts,
+      max_attempts: record.maxAttempts,
+      verified: false
+    });
+  } catch (err: any) {
+    console.warn("[OTP Database] Non-fatal DB insert fallback to memory store:", err.message);
+  }
+}
+
+/**
+ * Loads the active unverified OTP record for a mobile number from DB or memory cache.
+ */
+async function fetchActiveOtpRecord(mobile: string): Promise<OTPRecord | null> {
+  // Check memory store first
+  const mem = otpStore.get(mobile);
+  if (mem && !mem.verified) {
+    return mem;
+  }
+
+  try {
+    const supabase = createAdminClient();
+    if (!supabase) return null;
+
+    const { data } = await supabase
+      .from("otp_verifications")
+      .select("*")
+      .eq("mobile", mobile)
+      .eq("verified", false)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data) {
+      const dbRecord: OTPRecord = {
+        id: data.id,
+        mobile: data.mobile,
+        otpHash: data.otp_hash,
+        salt: data.salt,
+        expiresAt: new Date(data.expires_at).getTime(),
+        attempts: data.attempts || 0,
+        maxAttempts: data.max_attempts || MAX_VERIFICATION_ATTEMPTS,
+        verified: data.verified || false,
+        createdAt: new Date(data.created_at).getTime(),
+        lastSentAt: new Date(data.created_at).getTime()
+      };
+      otpStore.set(mobile, dbRecord);
+      return dbRecord;
+    }
+  } catch (err: any) {
+    console.warn("[OTP Database] Non-fatal DB fetch fallback to memory store:", err.message);
+  }
+
+  return null;
+}
+
+/**
+ * Updates attempts or verified status in database.
+ */
+async function updateOtpInDatabase(id: string, updates: { attempts?: number; verified?: boolean }): Promise<void> {
+  try {
+    const supabase = createAdminClient();
+    if (!supabase) return;
+
+    const payload: any = { updated_at: new Date().toISOString() };
+    if (updates.attempts !== undefined) payload.attempts = updates.attempts;
+    if (updates.verified !== undefined) payload.verified = updates.verified;
+
+    await supabase.from("otp_verifications").update(payload).eq("id", id);
+  } catch (err: any) {
+    console.warn("[OTP Database] Non-fatal DB update error:", err.message);
+  }
+}
+
+/**
  * Periodically cleans up expired OTP records and rate limit entries.
  */
 export function cleanupExpiredRecords() {
@@ -172,7 +256,6 @@ export function cleanupExpiredRecords() {
   }
 }
 
-// Run cleanup every 2 minutes
 if (typeof setInterval !== "undefined") {
   setInterval(cleanupExpiredRecords, 2 * 60 * 1000);
 }
@@ -186,7 +269,7 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
     throw new Error("Please enter a valid Indian mobile number.");
   }
 
-  // Check rate limit on mobile and client IP
+  // Rate limiting per mobile & client IP
   const rateMobile = checkRateLimit(`mobile:${mobile}`, "send");
   if (!rateMobile.allowed) {
     throw new Error("Too many OTP requests. Please try again later.");
@@ -205,18 +288,26 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
     throw new Error(`Please wait ${remaining} seconds before requesting a new OTP.`);
   }
 
+  const isProd = isProductionEnvironment();
+  const demoAllowed = isDemoModeAllowed();
+  const smsProvider = getSmsProvider();
+
+  // In production, refuse unconfigured SMS
+  if (isProd && smsProvider.name === "none") {
+    console.error("[BharatSetu Security] Production rejected OTP send: SMS provider is unconfigured.");
+    throw new Error("SMS authentication is not configured on this server. Please contact administrator.");
+  }
+
   // Generate cryptographically secure OTP
   let otp: string;
   let isDemoActive = false;
 
-  const smsProvider = getSmsProvider();
-  
-  if (IS_DEMO_MODE && smsProvider.name === "mock") {
-    // In demo mode when mock provider is used, allow demo OTP
-    otp = DEMO_OTP;
+  if (!isProd && demoAllowed && smsProvider.name === "mock") {
+    // Only in local development with explicit OTP_DEMO_MODE=true
+    otp = process.env.DEMO_OTP || "123456";
     isDemoActive = true;
   } else {
-    // Production: Always generate secure random OTP
+    // Production & Staging: ALWAYS random cryptographically secure 6-digit OTP
     otp = generateSecureOtp();
   }
 
@@ -231,38 +322,42 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
     salt,
     expiresAt: now + OTP_EXPIRY_MS,
     attempts: 0,
+    maxAttempts: MAX_VERIFICATION_ATTEMPTS,
     verified: false,
     createdAt: now,
     lastSentAt: now
   };
 
   otpStore.set(mobile, record);
+  await persistOtpToDatabase(record);
 
-  // Dispatch OTP via SMS Provider
-  try {
-    const sendResult = await smsProvider.sendOtp(mobile, otp);
-    if (!sendResult.success && !isDemoActive) {
-      throw new Error(sendResult.error || "We couldn't send the OTP right now. Please try again.");
-    }
-  } catch (err: any) {
+  // Dispatch OTP via configured SMS Provider
+  const sendResult = await smsProvider.sendOtp(mobile, otp);
+  if (!sendResult.success) {
+    console.error(`[SMS Dispatch Error] Provider '${smsProvider.name}' failed:`, sendResult.error);
     if (!isDemoActive) {
-      throw new Error(err.message || "We couldn't send the OTP right now. Please try again.");
+      throw new Error(sendResult.error || "We couldn't send the OTP right now. Please try again later.");
     }
   }
 
   return {
     success: true,
     message: "OTP sent successfully",
-    expiresIn: Math.floor(OTP_EXPIRY_MS / 1000), // 300
-    resendAfter: Math.floor(RESEND_COOLDOWN_MS / 1000), // 60
-    isDemoMode: isDemoActive
+    expiresIn: Math.floor(OTP_EXPIRY_MS / 1000), // 300s
+    resendAfter: Math.floor(RESEND_COOLDOWN_MS / 1000), // 60s
+    // In production, isDemoMode is never sent or true
+    ...(!isProd && isDemoActive ? { isDemoMode: true } : {})
   };
 }
 
 /**
  * Verifies an OTP submitted for an Indian mobile number.
  */
-export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientIp = "127.0.0.1"): Promise<VerifyOTPResult> {
+export async function verifyOtp(
+  mobileRaw: string,
+  candidateOtp: string,
+  clientIp = "127.0.0.1"
+): Promise<VerifyOTPResult> {
   const mobile = normalizeIndianMobile(mobileRaw);
   if (!mobile) {
     return {
@@ -282,7 +377,7 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
     };
   }
 
-  const record = otpStore.get(mobile);
+  const record = await fetchActiveOtpRecord(mobile);
   const now = Date.now();
 
   if (!record || record.verified) {
@@ -296,6 +391,7 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
   // Check expiration (5 minutes)
   if (now > record.expiresAt) {
     otpStore.delete(mobile);
+    await updateOtpInDatabase(record.id, { verified: true });
     return {
       success: false,
       errorCode: "EXPIRED",
@@ -303,12 +399,10 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
     };
   }
 
-  // Increment attempts
-  record.attempts += 1;
-
-  // Max 5 attempts allowed
-  if (record.attempts > MAX_VERIFICATION_ATTEMPTS) {
+  // Check maximum attempts
+  if (record.attempts >= record.maxAttempts) {
     otpStore.delete(mobile);
+    await updateOtpInDatabase(record.id, { verified: true });
     return {
       success: false,
       errorCode: "TOO_MANY_ATTEMPTS",
@@ -316,7 +410,10 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
     };
   }
 
-  // Verify candidate OTP by hashing with same salt and constant-time equality
+  // Increment attempts
+  record.attempts += 1;
+  await updateOtpInDatabase(record.id, { attempts: record.attempts });
+
   const candidateClean = (candidateOtp || "").trim();
   if (candidateClean.length !== 6 || !/^\d{6}$/.test(candidateClean)) {
     return {
@@ -330,7 +427,7 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
   const isValid = timingSafeEqualHex(candidateHash, record.otpHash);
 
   if (!isValid) {
-    if (record.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+    if (record.attempts >= record.maxAttempts) {
       otpStore.delete(mobile);
       return {
         success: false,
@@ -348,6 +445,7 @@ export async function verifyOtp(mobileRaw: string, candidateOtp: string, clientI
   // Mark verified and invalidate record
   record.verified = true;
   otpStore.delete(mobile);
+  await updateOtpInDatabase(record.id, { verified: true });
 
   return { success: true };
 }

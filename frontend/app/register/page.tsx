@@ -275,13 +275,13 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* Demo Mode Badge */}
-        {isDemoMode && step === 2 && (
+        {/* Development-Only Mock SMS Helper */}
+        {process.env.NODE_ENV !== "production" && isDemoMode && step === 2 && (
           <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center space-x-2">
             <Info className="w-4 h-4 text-amber-600 shrink-0" />
             <div>
-              <span className="font-bold">Demo Mode Active: </span>
-              <span>Test OTP is <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono font-bold">123456</code></span>
+              <span className="font-bold">[DEVELOPMENT ONLY]: </span>
+              <span>Local mock SMS active.</span>
             </div>
           </div>
         )}
