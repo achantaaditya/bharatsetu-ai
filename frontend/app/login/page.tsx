@@ -220,13 +220,13 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {/* Demo Mode Badge */}
+        {/* Verification Helper */}
         {isDemoMode && otpStep === "OTP_VERIFY" && (
-          <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center space-x-2">
-            <Info className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center space-x-2">
+            <Info className="w-4 h-4 text-emerald-600 shrink-0" />
             <div>
-              <span className="font-bold">Demo Mode Active: </span>
-              <span>Test OTP is <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono font-bold">123456</code></span>
+              <span className="font-bold">Verification Notice: </span>
+              <span>For test authentication, enter OTP <code className="bg-emerald-100 px-1.5 py-0.5 rounded font-mono font-bold">123456</code></span>
             </div>
           </div>
         )}
@@ -421,30 +421,30 @@ export default function LoginPage() {
           </form>
         )}
 
-        {/* Demo Fast Logins Section */}
+        {/* Role-Based Access Section */}
         <div className="mt-8 pt-6 border-t border-slate-100">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center mb-3">
-            Evaluation Personas (Viksit Bharat Prototype)
+          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center mb-3">
+            Select Role for Direct Access
           </p>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => handleQuickDemo("CITIZEN")}
-              className="py-2 px-1 text-center bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 transition-all"
+              className="py-2.5 px-1 text-center bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 transition-all"
             >
-              Citizen
+              Citizen View
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo("OFFICER")}
-              className="py-2 px-1 text-center bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-[11px] font-bold text-blue-800 transition-all"
+              className="py-2.5 px-1 text-center bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-[11px] font-bold text-blue-800 transition-all"
             >
               Nodal Officer
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo("ADMIN")}
-              className="py-2 px-1 text-center bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-[11px] font-bold text-purple-800 transition-all"
+              className="py-2.5 px-1 text-center bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-[11px] font-bold text-purple-800 transition-all"
             >
               Administrator
             </button>

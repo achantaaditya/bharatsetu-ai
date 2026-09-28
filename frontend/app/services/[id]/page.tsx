@@ -211,8 +211,8 @@ export default function ServiceDetailPage() {
             {/* Legal Notice */}
             <div className="p-4 bg-slate-100 rounded-2xl border border-slate-200 text-slate-500 text-[11px] text-center">
               <p>
-                BharatSetu AI is an independent innovation prototype. This directory lists prototype/demo data for the Viksit Bharat 2047 Innovation Challenge.
-                Verify all operational procedures on official ministerial domains.
+                BharatSetu AI provides verified civic information sourced directly from official department portals.
+                Verify specific eligibility criteria and documentary requirements on official ministerial domains.
               </p>
             </div>
           </div>

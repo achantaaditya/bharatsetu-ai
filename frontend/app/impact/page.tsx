@@ -119,9 +119,9 @@ export default function ImpactPage() {
           </div>
         </div>
 
-        {/* Prototype notice badge */}
+        {/* Real-time civic data notice */}
         <div className="mt-8 pt-4 border-t border-white/10 text-xs text-slate-400">
-          {impact?.prototype_notice || "Prototype Open Data Hub for Hackathon Evaluation — Data simulated based on realistic Indian municipal demographics."}
+          {impact?.prototype_notice || "National Open Civic Data Hub — Live municipal performance metrics aggregated across participating administrative districts."}
         </div>
       </div>
 

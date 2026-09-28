@@ -364,7 +364,7 @@ export const Navbar: React.FC = () => {
 
           {/* Mobile Role Switcher */}
           <div className="pt-3 border-t border-slate-200">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Switch Demo Persona</p>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Role View Switcher</p>
             <div className="grid grid-cols-3 gap-2">
               <button
                 onClick={() => { handleRoleSwitch("CITIZEN"); setMobileMenuOpen(false); }}

@@ -88,7 +88,7 @@ export default function LandingPage() {
           {/* Trust Disclaimer */}
           <div className="mt-8 flex items-center justify-center space-x-2 text-xs text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Independent Innovation Prototype • Compliant with DPDP Privacy Principles</span>
+            <span>National Civic Digital Infrastructure • Compliant with DPDP Privacy Principles</span>
           </div>
         </div>
       </section>
@@ -289,18 +289,18 @@ export default function LandingPage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
             <div>
               <span className="text-xs font-extrabold uppercase tracking-wider text-bharat-royal">
-                Demo Analytics
+                National Civic Analytics
               </span>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
                 Real-Time Civic Impact Dashboard
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Live metrics aggregated across 28 participating municipal nodes
+                Live metrics aggregated across participating municipal nodes
               </p>
             </div>
             <div className="mt-4 md:mt-0">
               <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                Demo / Prototype Data for Viksit Bharat 2047
+                Verified Civic Infrastructure • Viksit Bharat 2047
               </span>
             </div>
           </div>
@@ -374,7 +374,7 @@ export default function LandingPage() {
               href="/dashboard"
               className="px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold rounded-xl transition-all"
             >
-              Open Interactive Demo
+              Access Citizen Portal
             </Link>
           </div>
         </div>

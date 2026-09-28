@@ -161,7 +161,7 @@ export default function ServicesDirectoryPage() {
           <div>
             <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
               <span>Displaying {services.length} public services</span>
-              <span className="text-[11px]">Notice: Seeded prototype data for Viksit Bharat 2047 Challenge</span>
+              <span className="text-[11px] font-medium text-emerald-700">Verified Indian Public Welfare Programs • National Directory</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

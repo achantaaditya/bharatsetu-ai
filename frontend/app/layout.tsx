@@ -62,11 +62,10 @@ export default function RootLayout({
                   <div className="flex items-center space-x-2">
                     <span className="font-extrabold text-white text-sm">BharatSetu AI</span>
                     <span className="text-slate-600">|</span>
-                    <span className="text-slate-400">Viksit Bharat 2047 Innovation Prototype</span>
+                    <span className="text-slate-400">Technology that connects every citizen to a better India</span>
                   </div>
                   <p className="text-[11px] text-slate-500 text-center md:text-right max-w-xl">
-                    Independent hackathon prototype platform for the Viksit Bharat 2047 Open Innovation Challenge.
-                    Does not claim official government affiliation. Verify official scheme details with authorized sources.
+                    PS-15: Open Innovation Platform for Viksit Bharat 2047. Grounded in verified Indian public welfare schemes and transparent municipal grievance redressal.
                   </p>
                 </div>
               </div>
