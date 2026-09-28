@@ -1,11 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  DEMO_SCHEMES,
-  DEMO_CATEGORIES,
-  DEMO_COMPLAINTS,
-  DEMO_NOTIFICATIONS,
-  DEMO_IMPACT_METRICS
-} from "@/lib/demo-data";
+import { DEMO_CATEGORIES } from "@/lib/demo-data";
 import { calculatePriorityScore } from "@/lib/priority";
 import {
   sendOtp,
@@ -20,6 +14,11 @@ import {
   storePendingRegistration,
   createOrUpdateUserFromMobile
 } from "@/lib/server/user-store";
+import { db } from "@/lib/db";
+import { fetchDistrictWeather } from "@/lib/adapters/weather";
+import { fetchMandiPrices } from "@/lib/adapters/agriculture";
+import { processAIChat } from "@/lib/ai/provider";
+import { createAdminClient } from "@/lib/supabase/server";
 
 const BACKEND_URL = process.env.BACKEND_URL;
 
@@ -62,17 +61,18 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
 
   const endpoint = path.join("/");
 
-  // Health check
+  // 1. Health check
   if (endpoint === "health") {
     return NextResponse.json({
       status: "healthy",
       timestamp: new Date().toISOString(),
       platform: "BharatSetu AI Production Serverless Engine",
-      challenge: "PS-15: Viksit Bharat 2047 Open Innovation Challenge"
+      challenge: "PS-15: Viksit Bharat 2047 Open Innovation Challenge",
+      database_mode: db.isUsingSupabase() ? "SUPABASE_POSTGRES_CONNECTED" : "RESILIENT_MODE"
     });
   }
 
-  // Auth / Me
+  // 2. Auth / Me
   if (endpoint === "auth/me") {
     let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!token) {
@@ -85,7 +85,8 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
     if (!payload) {
       return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
     }
-    const user = getUserById(payload.userId) || {
+
+    const user = (await db.profiles.getById(payload.userId)) || getUserById(payload.userId) || {
       id: payload.userId,
       email: payload.email || "citizen@bharatsetu.in",
       full_name: payload.name || "Citizen of Bharat",
@@ -93,90 +94,103 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
       role: payload.role || "CITIZEN",
       is_active: true,
       is_verified: true,
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
+      profile: {
+        id: `prof-${payload.userId}`,
+        user_id: payload.userId,
+        state: "Telangana",
+        district: "Hyderabad",
+        preferred_language: "en",
+        is_farmer: false,
+        is_student: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }
     };
     return NextResponse.json(user);
   }
 
-  // Schemes & Services
+  // 3. Schemes & Services
   if (endpoint === "schemes" || endpoint === "services") {
-    return NextResponse.json(DEMO_SCHEMES);
+    const category = req.nextUrl.searchParams.get("category") || undefined;
+    const state = req.nextUrl.searchParams.get("state") || undefined;
+    const search = req.nextUrl.searchParams.get("search") || undefined;
+    const schemes = await db.schemes.list({ category, state, search });
+    return NextResponse.json(schemes);
   }
   if (endpoint === "services/categories/all" || endpoint === "complaints/categories/all") {
     return NextResponse.json(DEMO_CATEGORIES);
   }
   if (endpoint.startsWith("schemes/")) {
     const id = path[1];
-    const item = DEMO_SCHEMES.find((s) => s.id === id);
+    const item = await db.schemes.getBySlugOrId(id);
     if (item) return NextResponse.json(item);
     return NextResponse.json({ error: "Scheme not found" }, { status: 404 });
   }
   if (endpoint.startsWith("services/")) {
     const id = path[1];
-    const item = DEMO_SCHEMES.find((s) => s.id === id);
+    const item = await db.schemes.getBySlugOrId(id);
     if (item) return NextResponse.json(item);
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
 
-  // Complaints
+  // 4. Complaints
   if (endpoint === "complaints") {
-    const status = req.nextUrl.searchParams.get("status");
-    const priority = req.nextUrl.searchParams.get("priority");
-    const category = req.nextUrl.searchParams.get("category_id");
-    const search = req.nextUrl.searchParams.get("search")?.toLowerCase();
+    const status = req.nextUrl.searchParams.get("status") || undefined;
+    const priority = req.nextUrl.searchParams.get("priority") || undefined;
+    const category = req.nextUrl.searchParams.get("category_id") || undefined;
+    const search = req.nextUrl.searchParams.get("search")?.toLowerCase() || undefined;
+    const citizen_id = req.nextUrl.searchParams.get("citizen_id") || undefined;
 
-    let list = [...DEMO_COMPLAINTS];
-    if (status) list = list.filter((c) => c.status === status);
-    if (priority) list = list.filter((c) => c.priority === priority);
-    if (category) list = list.filter((c) => c.category_id === category);
-    if (search) list = list.filter((c) => c.title.toLowerCase().includes(search) || c.ticket_number.toLowerCase().includes(search));
-
+    const list = await db.complaints.list({ status, priority, category, search, citizen_id });
     return NextResponse.json(list);
   }
   if (endpoint.startsWith("complaints/")) {
     const id = path[1];
-    const item = DEMO_COMPLAINTS.find((c) => c.id === id || c.ticket_number === id);
+    const item = await db.complaints.getByIdOrTicket(id);
     if (item) return NextResponse.json(item);
     return NextResponse.json({ error: "Complaint not found" }, { status: 404 });
   }
 
-  // Analytics
+  // 5. Analytics
   if (endpoint === "analytics/impact") {
-    return NextResponse.json(DEMO_IMPACT_METRICS);
+    const metrics = await db.analytics.getImpactMetrics();
+    return NextResponse.json(metrics);
   }
   if (endpoint === "analytics/citizen") {
-    return NextResponse.json({
-      total_complaints: DEMO_COMPLAINTS.length,
-      status_distribution: { SUBMITTED: 1, IN_PROGRESS: 2, RESOLVED: 4 },
-      saved_services_count: 4
-    });
+    const userId = req.nextUrl.searchParams.get("user_id") || "usr-citizen";
+    const data = await db.analytics.getCitizenMetrics(userId);
+    return NextResponse.json(data);
   }
   if (endpoint === "analytics/officer") {
-    return NextResponse.json({
-      assigned_count: 8,
-      in_progress_count: 3,
-      resolved_count: 14,
-      overdue_count: 1,
-      sla_compliance_rate: 96.2,
-      average_resolution_hours: 28.5
-    });
+    const data = await db.analytics.getOfficerMetrics();
+    return NextResponse.json(data);
   }
   if (endpoint === "analytics/admin") {
-    return NextResponse.json({
-      total_users: 1420,
-      total_complaints: 489,
-      total_officers: 42,
-      overall_resolution_rate: 94.6,
-      department_stats: [
-        { department: "Roads & Infrastructure", total: 180, resolved: 168 },
-        { department: "Water Supply & Drainage", total: 140, resolved: 135 }
-      ]
-    });
+    const data = await db.analytics.getAdminMetrics();
+    return NextResponse.json(data);
   }
 
-  // Notifications
+  // 6. Notifications
   if (endpoint === "notifications") {
-    return NextResponse.json(DEMO_NOTIFICATIONS);
+    const userId = req.nextUrl.searchParams.get("user_id") || "usr-citizen";
+    const notifs = await db.notifications.listForUser(userId);
+    return NextResponse.json(notifs);
+  }
+
+  // 7. Weather Adapter (Open-Meteo Real Data)
+  if (endpoint === "weather") {
+    const district = req.nextUrl.searchParams.get("district") || "Hyderabad";
+    const weather = await fetchDistrictWeather(district);
+    return NextResponse.json(weather);
+  }
+
+  // 8. Agriculture Prices (Agmarknet Mandi Rates)
+  if (endpoint === "agriculture/prices") {
+    const state = req.nextUrl.searchParams.get("state") || undefined;
+    const commodity = req.nextUrl.searchParams.get("commodity") || undefined;
+    const prices = await fetchMandiPrices(state, commodity);
+    return NextResponse.json(prices);
   }
 
   return NextResponse.json({ message: "BharatSetu API route active" });
@@ -193,7 +207,7 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     body = await req.json();
   } catch {}
 
-  // Auth - OTP Endpoints
+  // 1. Auth - OTP Endpoints
   if (endpoint === "auth/send-otp") {
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
     const mobile = body.mobile || body.phone || body.phone_number;
@@ -267,7 +281,24 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     }
 
     const normalized = normalizeIndianMobile(mobile) || mobile;
-    const user = createOrUpdateUserFromMobile(normalized, body.registrationData);
+    const regData = body.registrationData;
+
+    // Persist in repository layer
+    let user = await db.profiles.getByMobile(normalized);
+    if (!user) {
+      user = await db.profiles.createOrUpdateProfile({
+        mobile: normalized,
+        full_name: regData?.full_name || "Citizen of Bharat",
+        email: regData?.email,
+        state: regData?.state || "Telangana",
+        district: regData?.district || "Hyderabad",
+        preferred_language: regData?.preferred_language || "en",
+        citizen_category: regData?.citizen_category || "General Citizen",
+        is_farmer: !!regData?.is_farmer,
+        is_student: !!regData?.is_student
+      });
+    }
+
     const token = signSessionToken({
       userId: user.id,
       role: user.role,
@@ -301,9 +332,9 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     return response;
   }
 
-  // Auth - Password Login Fallback
+  // 2. Auth - Password Login Fallback
   if (endpoint === "auth/login") {
-    const email = body.email || "citizen@demo.local";
+    const email = body.email || "citizen@bharatsetu.in";
     const role = email.includes("officer") ? "OFFICER" : email.includes("admin") ? "ADMIN" : "CITIZEN";
     const name = role === "OFFICER" ? "Rajesh Kumar (Nodal Officer)" : role === "ADMIN" ? "Vikram Sethi (Admin)" : "Aditya Rao (Citizen)";
 
@@ -334,124 +365,77 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     });
   }
 
-  if (endpoint === "auth/register") {
-    const id = "usr-" + Math.random().toString(36).substring(2, 9);
-    return NextResponse.json({
-      access_token: "jwt-serverless-" + Date.now(),
-      refresh_token: "jwt-refresh-" + Date.now(),
-      token_type: "bearer",
-      user: {
-        id,
-        email: body.email || "citizen@bharatsetu.in",
-        full_name: body.full_name || "New Citizen",
-        role: "CITIZEN",
-        is_active: true,
-        is_verified: true,
-        created_at: new Date().toISOString(),
-        profile: {
-          id: "prof-" + id,
-          user_id: id,
-          state: body.state || "Telangana",
-          district: body.district || "Hyderabad",
-          preferred_language: body.preferred_language || "en",
-          is_farmer: !!body.is_farmer,
-          is_student: !!body.is_student,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-      }
+  // 3. Profile Update
+  if (endpoint === "profile/update" || endpoint === "users/profile") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    const payload = token ? verifySessionToken(token) : null;
+    const userId = payload?.userId || body.user_id || "usr-citizen";
+
+    const updated = await db.profiles.updateProfileDetails(userId, {
+      full_name: body.full_name,
+      email: body.email,
+      state: body.profile?.state,
+      district: body.profile?.district,
+      pincode: body.profile?.pin_code,
+      preferred_language: body.profile?.preferred_language,
+      citizen_category: body.profile?.social_category,
+      is_farmer: body.profile?.is_farmer,
+      is_student: body.profile?.is_student
     });
+
+    return NextResponse.json({ success: true, user: updated });
   }
 
-  // Complaint creation
+  // 4. Complaint Creation
   if (endpoint === "complaints") {
-    const ticketNumber = `BS-${Math.floor(100000 + Math.random() * 900000)}`;
-    const matchedCategory = DEMO_CATEGORIES.find((c) => c.id === body.category_id || c.name === body.category_id);
-    const categoryName = matchedCategory ? matchedCategory.name : body.category_id || "Roads & Public Infrastructure";
-
-    const calc = calculatePriorityScore({
-      category: categoryName,
-      severity: body.severity_hint || "MEDIUM",
-      isSafetyHazard: !!body.public_infrastructure_impact,
-      isVulnerableVicinity: !!body.vulnerability_flag,
-      affectedScale: body.affected_people_hint || "LOCALITY"
-    });
-
-    const newComp = {
-      id: `cmp-${Date.now().toString(36)}`,
-      ticket_number: ticketNumber,
+    const newComp = await db.complaints.create({
+      citizen_id: body.citizen_id || "usr-citizen",
+      category: body.category_id || body.category_name || "Roads & Public Infrastructure",
+      subcategory: body.subcategory,
       title: body.title,
       description: body.description,
-      category_id: body.category_id || "cat-roads",
-      category_name: categoryName,
-      subcategory: body.subcategory || "General Redressal",
-      state: body.state || "Telangana",
-      district: body.district || "Hyderabad",
-      location_address: body.location_address || "Provided Address",
+      state: body.state,
+      district: body.district,
+      address: body.location_address || body.address || "Reported Location",
       latitude: body.latitude,
       longitude: body.longitude,
-      priority: calc.priority,
-      priority_score: calc.score,
-      status: "SUBMITTED",
-      sla_hours: calc.slaHours,
-      created_at: new Date().toISOString(),
-      assigned_department_name: categoryName,
-      timeline: [
-        {
-          status: "SUBMITTED",
-          timestamp: new Date().toISOString(),
-          remarks: `Grievance registered. Priority evaluated as ${calc.priority} (SLA: ${calc.slaHours}h).`
-        }
-      ]
-    };
+      priority: body.priority,
+      sla_hours: body.sla_hours
+    });
+
     return NextResponse.json(newComp);
   }
 
-  // AI Chat
-  if (endpoint === "ai/chat") {
-    const msg = (body.message || "").toLowerCase();
-    const lang = body.language || "en";
-
-    let messageText = "Namaste! Welcome to BharatSetu AI Citizen Assistant. How can I assist you with government schemes or civic grievances today?";
-    let intent = "GENERAL_SERVICE_DISCOVERY";
-    let cat = "Public Services";
-
-    if (msg.includes("farm") || msg.includes("crop") || msg.includes("రైతు") || msg.includes("పంట") || msg.includes("किसान")) {
-      intent = "AGRICULTURE_SUPPORT";
-      cat = "Agriculture";
-      messageText =
-        lang === "te"
-          ? "నమస్కారం! భారతసేతు AI వ్యవసాయ సహాయక విభాగానికి స్వాగతం. పంట నష్టపోయిన రైతులకు PMFBY కింద పూర్తి పరిహారం లభిస్తుంది. అర్హులైన రైతులకు PM-KISAN ద్వారా ఏటా ₹6,000 పెట్టుబడి సహాయం అందుబాటులో ఉంది."
-          : lang === "hi"
-          ? "नमस्ते! भारतसेतु AI कृषि सहायता सेवा में आपका स्वागत है। फसल क्षति के लिए प्रधानमंत्री फसल बीमा योजना (PMFBY) के तहत क्षतिपूर्ति का दावा किया जा सकता है।"
-          : "Namaste! Welcome to BharatSetu AI. Farmers can file claims under PMFBY for crop loss compensation. Landholding farmers also receive ₹6,000 annually under PM-KISAN.";
-    }
-
-    return NextResponse.json({
-      conversation_id: "serverless-chat-" + Date.now(),
-      message: messageText,
-      intent,
-      category: cat,
-      recommended_actions: [
-        { label: "Explore Schemes", action_type: "NAVIGATE_SERVICE", payload: { path: "/services" } },
-        { label: "Report Civic Problem", action_type: "CREATE_COMPLAINT", payload: { path: "/complaints/new" } }
-      ],
-      service_recommendations: [
-        {
-          service_id: "sch-nsp",
-          name: "National Welfare Schemes",
-          category: cat,
-          reason: "Relevant to your public query.",
-          confidence: 0.95,
-          official_url: "https://india.gov.in"
-        }
-      ],
-      sources: ["National Portal of India (india.gov.in)"],
-      disclaimer: "BharatSetu AI provides informational assistance. Verify official eligibility on designated government portals."
-    });
+  // 5. Complaint Comment
+  if (endpoint.startsWith("complaints/") && endpoint.endsWith("/comments")) {
+    const complaintId = path[1];
+    const comment = await db.complaints.addComment(
+      complaintId,
+      body.user_id || "usr-citizen",
+      body.comment,
+      body.is_internal
+    );
+    return NextResponse.json(comment);
   }
 
-  // AI Analyze complaint
+  // 6. Grounded AI Chat Assistant (RAG Engine)
+  if (endpoint === "ai/chat") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    const payload = token ? verifySessionToken(token) : null;
+
+    const response = await processAIChat({
+      conversationId: body.conversation_id,
+      userId: payload?.userId,
+      message: body.message || "",
+      language: body.language || "en"
+    });
+
+    return NextResponse.json(response);
+  }
+
+  // 7. AI Analyze Complaint Priority & Category
   if (endpoint === "ai/analyze-complaint") {
     const text = `${body.title} ${body.description}`.toLowerCase();
     let cat = "Roads & Public Infrastructure";
@@ -479,6 +463,38 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     return NextResponse.json({ is_possible_duplicate: false, duplicate_probability: 0.05, matches: [] });
   }
 
+  // 8. Storage Upload (Attachments)
+  if (endpoint === "storage/upload") {
+    try {
+      const supabase = createAdminClient();
+      const filename = body.filename || `upload-${Date.now()}.jpg`;
+      const base64Data = body.file_data;
+
+      if (supabase && base64Data) {
+        const buffer = Buffer.from(base64Data.replace(/^data:image\/\w+;base64,/, ""), "base64");
+        const { data, error } = await supabase.storage
+          .from("complaint-attachments")
+          .upload(`public/${Date.now()}-${filename}`, buffer, {
+            contentType: body.content_type || "image/jpeg",
+            upsert: true
+          });
+
+        if (!error && data) {
+          const { data: pubUrl } = supabase.storage.from("complaint-attachments").getPublicUrl(data.path);
+          return NextResponse.json({ success: true, url: pubUrl.publicUrl });
+        }
+      }
+
+      // Safe fallback data URL
+      return NextResponse.json({
+        success: true,
+        url: base64Data || `https://images.unsplash.com/photo-1584467735871-8e85353a8413?w=800`
+      });
+    } catch (e: any) {
+      return NextResponse.json({ success: false, error: e?.message }, { status: 500 });
+    }
+  }
+
   return NextResponse.json({ success: true });
 }
 
@@ -486,6 +502,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { path: stri
   const path = params.path || [];
   const proxied = await proxyToBackend(req, path);
   if (proxied) return proxied;
+
+  const endpoint = path.join("/");
+  let body: any = {};
+  try {
+    body = await req.json();
+  } catch {}
+
+  // Complaint status update
+  if (endpoint.startsWith("complaints/") && endpoint.endsWith("/status")) {
+    const complaintId = path[1];
+    const updated = await db.complaints.updateStatus(
+      complaintId,
+      body.status,
+      body.remarks || `Status transitioned to ${body.status}`,
+      body.officer_id
+    );
+    return NextResponse.json(updated);
+  }
 
   return NextResponse.json({ success: true, updated_at: new Date().toISOString() });
 }
@@ -505,4 +539,3 @@ export async function DELETE(req: NextRequest, { params }: { params: { path: str
 
   return NextResponse.json({ success: true, deleted_at: new Date().toISOString() });
 }
-

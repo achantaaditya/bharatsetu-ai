@@ -1,0 +1,38 @@
+/**
+ * BharatSetu AI - Supabase Browser Client
+ * Challenge: PS-15: Innovation for Viksit Bharat 2047 – Open Innovation Challenge
+ */
+
+import { createBrowserClient } from "@supabase/ssr";
+import { Database } from "./schema";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    supabaseUrl &&
+    supabaseAnonKey &&
+    supabaseUrl.startsWith("http") &&
+    !supabaseUrl.includes("placeholder")
+  );
+}
+
+export function createClient() {
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+  return createBrowserClient<Database>(supabaseUrl!, supabaseAnonKey!);
+}
+
+let browserClientInstance: ReturnType<typeof createClient> | undefined = undefined;
+
+export function getBrowserClient() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  if (browserClientInstance === undefined) {
+    browserClientInstance = createClient();
+  }
+  return browserClientInstance;
+}
