@@ -178,7 +178,7 @@ export default function CitizenDashboardPage() {
                           innerRadius={45}
                           paddingAngle={3}
                         >
-                          {analytics.status_distribution.map((entry, index) => (
+                          {analytics.status_distribution.map((entry: any, index: number) => (
                             <Cell
                               key={`cell-${index}`}
                               fill={STATUS_COLORS[entry.status] || "#3b82f6"}

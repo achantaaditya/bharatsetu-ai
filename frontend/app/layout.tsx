@@ -19,6 +19,29 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "BharatSetu AI | Technology that connects every citizen to a better India",
   description: "Unified AI-powered digital public infrastructure for scheme discovery, smart grievance resolution, and Viksit Bharat 2047 open innovation.",
+  keywords: [
+    "BharatSetu AI",
+    "Viksit Bharat 2047",
+    "Digital India",
+    "Citizen Grievances",
+    "Government Schemes",
+    "AI Redressal",
+    "Public Services"
+  ],
+  authors: [{ name: "BharatSetu AI Team" }],
+  openGraph: {
+    title: "BharatSetu AI — Viksit Bharat 2047 Innovation Challenge",
+    description: "Technology that connects every citizen to a better India through transparent AI civic routing and public scheme discovery.",
+    url: "https://bharatsetu-ai-ten.vercel.app",
+    siteName: "BharatSetu AI",
+    locale: "en_IN",
+    type: "website"
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BharatSetu AI | Viksit Bharat 2047",
+    description: "Technology that connects every citizen to a better India."
+  }
 };
 
 export default function RootLayout({

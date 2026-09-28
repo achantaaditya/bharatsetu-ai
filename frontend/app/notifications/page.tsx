@@ -185,7 +185,7 @@ export default function NotificationsPage() {
             >
               <div className="flex items-start gap-3.5">
                 <div className="mt-0.5 p-2 rounded-lg bg-slate-100">
-                  {getNotificationIcon(n.notification_type)}
+                  {getNotificationIcon(n.notification_type || n.type || "SYSTEM")}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -203,7 +203,7 @@ export default function NotificationsPage() {
                     <span>{formatDate(n.created_at)}</span>
                     <span>•</span>
                     <span className="uppercase tracking-wider font-semibold text-[10px] text-slate-500">
-                      {n.notification_type.replace("_", " ")}
+                      {(n.notification_type || n.type || "SYSTEM").replace("_", " ")}
                     </span>
                   </div>
                 </div>

@@ -55,7 +55,7 @@ export interface ServiceCategory {
   slug: string;
   icon?: string;
   description?: string;
-  created_at: string;
+  created_at?: string;
 }
 
 export interface Service {
@@ -66,16 +66,21 @@ export interface Service {
   department_id?: string;
   description: string;
   eligibility?: string;
+  eligibility_summary?: string;
+  benefits_summary?: string;
+  category_name?: string | ServiceCategory;
+  department_name?: string | Department;
+  is_online?: boolean;
   required_documents?: string[];
   application_process?: string;
   official_url?: string;
-  state: string;
-  district: string;
-  is_active: boolean;
+  state?: string;
+  district?: string;
+  is_active?: boolean;
   is_scheme: boolean;
   tags?: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
   category?: ServiceCategory;
   department?: Department;
   is_saved?: boolean;
@@ -84,22 +89,32 @@ export interface Service {
 export interface Scheme {
   id: string;
   name: string;
-  code: string;
-  ministry: string;
-  category_id: string;
+  code?: string;
+  ministry?: string;
+  category_id?: string;
   department_id?: string;
-  objective: string;
+  objective?: string;
+  description?: string;
   financial_outlay?: string;
   benefit_type?: string;
   target_group?: string;
-  eligibility_criteria: string;
+  eligibility_criteria?: string;
+  eligibility?: string;
+  benefits?: string;
+  required_documents?: string[];
+  application_steps?: string;
   application_url?: string;
   guidelines_doc?: string;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  category?: ServiceCategory;
-  department?: Department;
+  official_url?: string;
+  state?: string;
+  last_verified?: string;
+  tags?: string[] | string;
+  is_subsidized?: boolean;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  category?: ServiceCategory | string;
+  department?: Department | string;
 }
 
 export interface ComplaintCategory {
@@ -152,20 +167,21 @@ export interface ComplaintAttachment {
 }
 
 export interface ComplaintFeedback {
-  id: string;
+  id?: string;
   rating: number;
   comment?: string;
   is_satisfied: boolean;
-  created_at: string;
+  created_at?: string;
 }
 
 export interface Complaint {
   id: string;
   ticket_number: string;
-  citizen_id: string;
+  citizen_id?: string;
   title: string;
   description: string;
   category_id: string;
+  category_name?: string;
   subcategory?: string;
   department_id?: string;
   state: string;
@@ -173,27 +189,31 @@ export interface Complaint {
   location_address?: string;
   latitude?: number;
   longitude?: number;
-  preferred_language: string;
-  status: "SUBMITTED" | "ACKNOWLEDGED" | "ASSIGNED" | "IN_PROGRESS" | "WAITING_FOR_INFORMATION" | "RESOLVED" | "REOPENED" | "CLOSED";
+  preferred_language?: string;
+  status: "SUBMITTED" | "ACKNOWLEDGED" | "ASSIGNED" | "IN_PROGRESS" | "WAITING_FOR_INFORMATION" | "FIELD_VERIFICATION" | "RESOLVED" | "REJECTED" | "REOPENED" | "CLOSED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  priority_score?: number;
   priority_reason?: string;
   sla_hours: number;
   sla_due_date?: string;
   ai_sentiment?: string;
   ai_confidence?: number;
   duplicate_probability?: number;
-  is_duplicate: boolean;
+  is_duplicate?: boolean;
   duplicate_of_id?: string;
   resolution_notes?: string;
   resolution_proof_url?: string;
   resolved_at?: string;
   closed_at?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  assigned_department_name?: string;
+  assigned_officer_name?: string;
   citizen?: User;
   category?: ComplaintCategory;
   department?: Department;
   status_history?: ComplaintStatusHistory[];
+  timeline?: any[];
   assignments?: ComplaintAssignment[];
   comments?: ComplaintComment[];
   attachments?: ComplaintAttachment[];
@@ -238,10 +258,12 @@ export interface AIChatResponse {
 
 export interface Notification {
   id: string;
-  user_id: string;
+  user_id?: string;
   title: string;
   message: string;
-  notification_type: "COMPLAINT_UPDATE" | "ASSIGNMENT" | "RESOLUTION" | "RECOMMENDATION" | "SYSTEM";
+  type?: string;
+  action_url?: string;
+  notification_type?: "COMPLAINT_UPDATE" | "ASSIGNMENT" | "RESOLUTION" | "RECOMMENDATION" | "SYSTEM" | "SCHEME_ALERT" | "ANNOUNCEMENT" | string;
   link_url?: string;
   is_read: boolean;
   created_at: string;
@@ -250,21 +272,26 @@ export interface Notification {
 export interface StatusCount {
   status: string;
   count: number;
+  label?: string;
 }
 
 export interface CategoryCount {
   category: string;
   count: number;
+  percentage?: number;
 }
 
 export interface PriorityCount {
   priority: string;
   count: number;
+  sla_hours?: number;
+  compliance?: number;
 }
 
 export interface MonthlyTrend {
   month: string;
-  submitted: number;
+  submitted?: number;
+  complaints?: number;
   resolved: number;
 }
 
@@ -284,50 +311,62 @@ export interface CitizenAnalytics {
   saved_services: number;
   unread_notifications: number;
   avg_resolution_days: number;
-  status_distribution: StatusCount[];
+  status_distribution: StatusCount[] | any;
   category_distribution: CategoryCount[];
   recent_activity: any[];
 }
 
 export interface OfficerAnalytics {
   total_assigned: number;
+  assigned_count?: number;
   pending: number;
   in_progress: number;
   resolved: number;
   overdue: number;
   avg_resolution_hours: number;
   sla_compliance_rate: number;
-  category_distribution: CategoryCount[];
-  priority_distribution: PriorityCount[];
-  status_distribution: StatusCount[];
-  resolution_trend: MonthlyTrend[];
+  category_distribution?: CategoryCount[];
+  priority_distribution?: PriorityCount[];
+  status_distribution?: StatusCount[];
+  resolution_trend?: MonthlyTrend[];
 }
 
 export interface AdminAnalytics {
-  total_citizens: number;
-  total_officers: number;
+  total_citizens?: number;
+  total_officers?: number;
   total_complaints: number;
-  resolved_complaints: number;
-  pending_complaints: number;
-  avg_resolution_hours: number;
-  sla_compliance_rate: number;
-  ai_categorization_accuracy: number;
-  duplicate_detection_rate: number;
-  status_distribution: StatusCount[];
-  category_distribution: CategoryCount[];
-  department_workload: { department: string; code: string; complaints: number }[];
-  district_trends: DistrictComplaintStat[];
-  complaints_over_time: MonthlyTrend[];
+  resolved_complaints?: number;
+  pending_complaints?: number;
+  total_users?: number;
+  overall_resolution_rate?: number;
+  avg_resolution_hours?: number;
+  sla_compliance_rate?: number;
+  ai_categorization_accuracy?: number;
+  duplicate_detection_rate?: number;
+  status_distribution?: StatusCount[];
+  category_distribution?: CategoryCount[];
+  department_stats?: any[];
+  department_workload?: { department: string; code: string; complaints: number }[];
+  district_trends?: DistrictComplaintStat[];
+  complaints_over_time?: MonthlyTrend[];
 }
 
 export interface ImpactMetrics {
   citizens_served: number;
   issues_reported: number;
   issues_resolved: number;
-  services_discovered: number;
-  avg_resolution_days: number;
-  user_satisfaction_percentage: number;
-  active_districts: number;
-  top_resolved_categories: CategoryCount[];
-  prototype_notice: string;
+  services_discovered?: number;
+  avg_resolution_days?: number;
+  average_resolution_hours?: number;
+  sla_compliance_rate?: number;
+  satisfaction_score?: number;
+  user_satisfaction_percentage?: number;
+  active_districts?: number;
+  top_resolved_categories?: CategoryCount[];
+  category_distribution?: CategoryCount[];
+  status_distribution?: StatusCount[];
+  priority_distribution?: PriorityCount[];
+  monthly_trends?: MonthlyTrend[];
+  department_performance?: any[];
+  prototype_notice?: string;
 }
