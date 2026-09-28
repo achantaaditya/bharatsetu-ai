@@ -1,19 +1,17 @@
 from typing import Optional, List, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 from app.schemas.auth import UserResponse
 from app.schemas.service import DepartmentResponse
 
 class ComplaintCategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
     slug: str
     description: Optional[str] = None
     default_department_id: Optional[str] = None
     default_sla_hours: int = 72
-
-    class Config:
-        from_attributes = True
 
 class ComplaintCreate(BaseModel):
     title: str = Field(..., min_length=5, max_length=255)
@@ -40,6 +38,7 @@ class ComplaintUpdate(BaseModel):
     preferred_language: Optional[str] = None
 
 class ComplaintStatusHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     from_status: Optional[str] = None
     to_status: str
@@ -47,10 +46,8 @@ class ComplaintStatusHistoryResponse(BaseModel):
     created_at: datetime
     changed_by: Optional[UserResponse] = None
 
-    class Config:
-        from_attributes = True
-
 class ComplaintAssignmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     officer_id: str
     officer: Optional[UserResponse] = None
@@ -59,10 +56,8 @@ class ComplaintAssignmentResponse(BaseModel):
     is_active: bool
     assigned_at: datetime
 
-    class Config:
-        from_attributes = True
-
 class ComplaintCommentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     user_id: str
     message: str
@@ -70,10 +65,8 @@ class ComplaintCommentResponse(BaseModel):
     created_at: datetime
     author: Optional[UserResponse] = None
 
-    class Config:
-        from_attributes = True
-
 class ComplaintAttachmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     file_name: str
     file_url: str
@@ -81,20 +74,16 @@ class ComplaintAttachmentResponse(BaseModel):
     file_size_bytes: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-
 class ComplaintFeedbackResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     rating: int
     comment: Optional[str] = None
     is_satisfied: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-
 class ComplaintResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     ticket_number: str
     citizen_id: str
@@ -134,9 +123,6 @@ class ComplaintResponse(BaseModel):
     comments: Optional[List[ComplaintCommentResponse]] = []
     attachments: Optional[List[ComplaintAttachmentResponse]] = []
     feedback: Optional[ComplaintFeedbackResponse] = None
-
-    class Config:
-        from_attributes = True
 
 class ComplaintStatusUpdateRequest(BaseModel):
     status: str  # SUBMITTED, ACKNOWLEDGED, ASSIGNED, IN_PROGRESS, WAITING_FOR_INFORMATION, RESOLVED, REOPENED, CLOSED

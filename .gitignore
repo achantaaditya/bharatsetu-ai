@@ -55,3 +55,4 @@ frontend/.env.local
 *.swp
 *.swo
 *~
+.vercel

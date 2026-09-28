@@ -1,9 +1,10 @@
 from typing import Optional, Dict, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from app.schemas.auth import UserResponse
 
 class AuditLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     user_id: Optional[str] = None
     action: str
@@ -13,6 +14,3 @@ class AuditLogResponse(BaseModel):
     ip_address: Optional[str] = None
     created_at: datetime
     user: Optional[UserResponse] = None
-
-    class Config:
-        from_attributes = True

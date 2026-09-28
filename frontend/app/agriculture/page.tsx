@@ -112,7 +112,7 @@ export default function AgricultureModulePage() {
 
               <h4 className="text-base font-bold text-slate-900 mb-3 flex items-center space-x-1.5">
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
-                <span>Today's Notified Mandi Benchmarks</span>
+                <span>Today&apos;s Notified Mandi Benchmarks</span>
               </h4>
 
               <div className="grid grid-cols-2 gap-2 text-xs">

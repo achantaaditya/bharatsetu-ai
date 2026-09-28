@@ -1,5 +1,5 @@
 from typing import Optional, List, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 class DepartmentBase(BaseModel):
@@ -12,11 +12,9 @@ class DepartmentBase(BaseModel):
     is_active: bool = True
 
 class DepartmentResponse(DepartmentBase):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 class ServiceCategoryBase(BaseModel):
     name: str
@@ -25,11 +23,9 @@ class ServiceCategoryBase(BaseModel):
     description: Optional[str] = None
 
 class ServiceCategoryResponse(ServiceCategoryBase):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 class ServiceBase(BaseModel):
     name: str
@@ -63,15 +59,13 @@ class ServiceUpdate(BaseModel):
     tags: Optional[str] = None
 
 class ServiceResponse(ServiceBase):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     created_at: datetime
     updated_at: datetime
     category: Optional[ServiceCategoryResponse] = None
     department: Optional[DepartmentResponse] = None
     is_saved: Optional[bool] = False
-
-    class Config:
-        from_attributes = True
 
 class SchemeBase(BaseModel):
     name: str
@@ -89,20 +83,16 @@ class SchemeBase(BaseModel):
     is_active: bool = True
 
 class SchemeResponse(SchemeBase):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     created_at: datetime
     updated_at: datetime
     category: Optional[ServiceCategoryResponse] = None
     department: Optional[DepartmentResponse] = None
 
-    class Config:
-        from_attributes = True
-
 class SavedServiceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     service_id: str
     created_at: datetime
     service: Optional[ServiceResponse] = None
-
-    class Config:
-        from_attributes = True

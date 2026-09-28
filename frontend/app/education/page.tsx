@@ -40,7 +40,7 @@ export default function EducationModulePage() {
             Education Opportunities & Welfare Programs
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-            Empowering India's youth with pre/post-matric scholarships, free SWAYAM digital certifications, and PMKVY skill vouchers.
+            Empowering India&apos;s youth with pre/post-matric scholarships, free SWAYAM digital certifications, and PMKVY skill vouchers.
           </p>
         </div>
 

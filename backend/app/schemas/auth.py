@@ -1,5 +1,5 @@
 from typing import Optional, List
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from datetime import datetime
 
 class ProfileBase(BaseModel):
@@ -20,13 +20,11 @@ class ProfileUpdate(ProfileBase):
     pass
 
 class ProfileResponse(ProfileBase):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     user_id: str
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
 
 class UserRegister(BaseModel):
     email: str = Field(..., min_length=3)
@@ -48,6 +46,7 @@ class TokenRefreshRequest(BaseModel):
     refresh_token: str
 
 class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     email: str
     full_name: str
@@ -57,9 +56,6 @@ class UserResponse(BaseModel):
     is_verified: bool
     created_at: datetime
     profile: Optional[ProfileResponse] = None
-
-    class Config:
-        from_attributes = True
 
 class TokenResponse(BaseModel):
     access_token: str

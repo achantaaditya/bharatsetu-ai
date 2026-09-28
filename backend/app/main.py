@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -29,13 +30,29 @@ from app.routers import (
     audit
 )
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Ensure database schema is created
+    Base.metadata.create_all(bind=engine)
+    
+    # Auto-seed if demo mode is enabled and database is fresh
+    if settings.DEMO_MODE:
+        from app.scripts.seed_data import seed_database_if_empty
+        db = SessionLocal()
+        try:
+            seed_database_if_empty(db)
+        finally:
+            db.close()
+    yield
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="BharatSetu AI: Technology that connects every citizen to a better India. "
                 "Viksit Bharat 2047 Open Innovation Challenge Platform.",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
+    lifespan=lifespan
 )
 
 # CORS Configuration
@@ -69,20 +86,6 @@ app.include_router(ai.router, prefix=api_prefix)
 app.include_router(analytics.router, prefix=api_prefix)
 app.include_router(notifications.router, prefix=api_prefix)
 app.include_router(audit.router, prefix=api_prefix)
-
-@app.on_event("startup")
-def on_startup():
-    # Ensure database schema is created
-    Base.metadata.create_all(bind=engine)
-    
-    # Auto-seed if demo mode is enabled and database is fresh
-    if settings.DEMO_MODE:
-        from app.scripts.seed_data import seed_database_if_empty
-        db = SessionLocal()
-        try:
-            seed_database_if_empty(db)
-        finally:
-            db.close()
 
 @app.get("/health", tags=["Health"])
 def health_check():

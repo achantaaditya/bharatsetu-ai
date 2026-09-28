@@ -268,7 +268,7 @@ export default function ComplaintTrackingDetailPage() {
                       ))}
                       <span className="font-bold ml-2">{rating}/5 Rating</span>
                     </div>
-                    <p className="text-slate-700 mt-1">"{feedbackComment || "Satisfaction verified."}"</p>
+                    <p className="text-slate-700 mt-1">&ldquo;{feedbackComment || "Satisfaction verified."}&rdquo;</p>
                   </div>
                 ) : (
                   <form onSubmit={handleSubmitFeedback} className="space-y-3">

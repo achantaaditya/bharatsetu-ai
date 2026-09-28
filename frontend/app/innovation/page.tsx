@@ -200,7 +200,7 @@ export default function InnovationPage() {
 
               {/* Formula Preview */}
               <div className="p-4 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto space-y-2">
-                <div className="text-slate-400">// Algorithmic SLA Classification Formula:</div>
+                <div className="text-slate-400">{"// Algorithmic SLA Classification Formula:"}</div>
                 <div className="text-emerald-400">
                   Priority Score = Base_Weight(Category) + Safety_Vector(0..40) + Vulnerability_Vector(0..25) + Recurrence_Multiplier(0..20)
                 </div>
