@@ -19,6 +19,7 @@ import { fetchDistrictWeather } from "@/lib/adapters/weather";
 import { fetchMandiPrices } from "@/lib/adapters/agriculture";
 import { processAIChat } from "@/lib/ai/provider";
 import { createAdminClient } from "@/lib/supabase/server";
+import { runDatabaseMigrations } from "@/lib/db/migrate";
 
 const BACKEND_URL = process.env.BACKEND_URL;
 
@@ -191,6 +192,12 @@ export async function GET(req: NextRequest, { params }: { params: { path: string
     const commodity = req.nextUrl.searchParams.get("commodity") || undefined;
     const prices = await fetchMandiPrices(state, commodity);
     return NextResponse.json(prices);
+  }
+
+  // 9. Admin Database Migration
+  if (endpoint === "admin/migrate") {
+    const result = await runDatabaseMigrations();
+    return NextResponse.json(result, { status: result.success ? 200 : 500 });
   }
 
   return NextResponse.json({ message: "BharatSetu API route active" });
@@ -493,6 +500,12 @@ export async function POST(req: NextRequest, { params }: { params: { path: strin
     } catch (e: any) {
       return NextResponse.json({ success: false, error: e?.message }, { status: 500 });
     }
+  }
+
+  // 9. Admin Database Migration
+  if (endpoint === "admin/migrate") {
+    const result = await runDatabaseMigrations();
+    return NextResponse.json(result, { status: result.success ? 200 : 500 });
   }
 
   return NextResponse.json({ success: true });
