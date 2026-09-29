@@ -7,38 +7,25 @@ import {
   Globe,
   Bell,
   User as UserIcon,
-  ShieldAlert,
   Menu,
   X,
-  Compass,
-  FileText,
   Sparkles,
-  Award,
-  ChevronDown,
-  LogOut
+  LogOut,
+  ShieldCheck
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useLanguage, SupportedLanguage } from "@/lib/language-context";
-import { UserRole } from "@/types";
+import { useLanguage } from "@/lib/language-context";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, switchDemoUser } = useAuth();
+  const { user, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
-  const handleRoleSwitch = async (role: UserRole) => {
-    setRoleDropdownOpen(false);
-    await switchDemoUser(role);
-    if (role === "OFFICER") {
-      router.push("/officer/dashboard");
-    } else if (role === "ADMIN" || role === "SUPER_ADMIN") {
-      router.push("/admin/dashboard");
-    } else {
-      router.push("/dashboard");
-    }
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
   };
 
   return (
@@ -52,7 +39,7 @@ export const Navbar: React.FC = () => {
           {t("disclaimer_banner")}
         </span>
         <span className="sm:hidden">
-          Viksit Bharat 2047 Open Innovation Prototype
+          Viksit Bharat 2047 Civic Engine
         </span>
       </div>
 
@@ -60,7 +47,7 @@ export const Navbar: React.FC = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo & Emblem */}
           <div className="flex items-center space-x-3">
-            <Link href="/" className="flex items-center space-x-2.5 group">
+            <Link href={user ? "/home" : "/login"} className="flex items-center space-x-2.5 group">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-bharat-blue to-bharat-royal flex items-center justify-center text-white shadow-md shadow-blue-900/20 group-hover:scale-105 transition-transform">
                 {/* Ashoka Wheel SVG icon */}
                 <svg className="w-6 h-6 animate-spin-slow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -85,58 +72,68 @@ export const Navbar: React.FC = () => {
             </Link>
           </div>
 
-          {/* Center Navigation Links for Quick Access */}
-          <nav className="hidden lg:flex items-center space-x-1">
-            <Link
-              href="/dashboard"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/dashboard" ? "bg-slate-100 text-bharat-blue" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              {t("nav_dashboard")}
-            </Link>
-            <Link
-              href="/assistant"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg flex items-center space-x-1 transition-colors ${
-                pathname === "/assistant" ? "bg-blue-50 text-bharat-royal" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>{t("nav_assistant")}</span>
-            </Link>
-            <Link
-              href="/services"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                pathname.startsWith("/services") ? "bg-slate-100 text-bharat-blue" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              {t("nav_services")}
-            </Link>
-            <Link
-              href="/complaints"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                pathname.startsWith("/complaints") ? "bg-slate-100 text-bharat-blue" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              {t("nav_complaints")}
-            </Link>
-            <Link
-              href="/impact"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/impact" ? "bg-slate-100 text-bharat-blue" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              {t("nav_impact")}
-            </Link>
-            <Link
-              href="/innovation"
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/innovation" ? "bg-slate-100 text-bharat-blue" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              {t("nav_innovation")}
-            </Link>
-          </nav>
+          {/* Center Navigation Links (Visible when citizen is authenticated) */}
+          {user && (
+            <nav className="hidden lg:flex items-center space-x-1">
+              <Link
+                href="/home"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname === "/home" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                Home
+              </Link>
+              <Link
+                href="/dashboard"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname === "/dashboard" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_dashboard")}
+              </Link>
+              <Link
+                href="/assistant"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg flex items-center space-x-1 transition-colors ${
+                  pathname === "/assistant" ? "bg-blue-50 text-bharat-royal font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>{t("nav_assistant")}</span>
+              </Link>
+              <Link
+                href="/services"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname.startsWith("/services") ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_services")}
+              </Link>
+              <Link
+                href="/complaints"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname.startsWith("/complaints") ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_complaints")}
+              </Link>
+              <Link
+                href="/impact"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname === "/impact" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_impact")}
+              </Link>
+              <Link
+                href="/innovation"
+                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                  pathname === "/innovation" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_innovation")}
+              </Link>
+            </nav>
+          )}
 
           {/* Right Action Tools */}
           <div className="flex items-center space-x-2">
@@ -169,67 +166,21 @@ export const Navbar: React.FC = () => {
               </button>
             </div>
 
-            {/* Hackathon Role Switcher Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-                className="hidden md:flex items-center space-x-1.5 bg-gradient-to-r from-slate-100 to-slate-200 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 shadow-xs"
-                title="1-Click Role Switcher for Hackathon Evaluation"
+            {/* Notifications Link (Authenticated only) */}
+            {user && (
+              <Link
+                href="/notifications"
+                className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                title="Notifications"
               >
-                <Award className="w-3.5 h-3.5 text-bharat-saffron" />
-                <span>Role: {user?.role || "CITIZEN"}</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
-              </button>
+                <Bell className="w-4 h-4" />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-bharat-saffron rounded-full ring-2 ring-white" />
+              </Link>
+            )}
 
-              {roleDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
-                  <div className="px-3 py-1 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                    Quick Role Switcher
-                  </div>
-                  <button
-                    onClick={() => handleRoleSwitch("CITIZEN")}
-                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center justify-between ${
-                      user?.role === "CITIZEN" ? "font-bold text-bharat-royal bg-blue-50/50" : "text-slate-700"
-                    }`}
-                  >
-                    <span>Citizen Dashboard</span>
-                    <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">Public</span>
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch("OFFICER")}
-                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center justify-between ${
-                      user?.role === "OFFICER" ? "font-bold text-amber-700 bg-amber-50/50" : "text-slate-700"
-                    }`}
-                  >
-                    <span>Officer Console</span>
-                    <span className="text-[10px] bg-amber-100 px-1.5 py-0.5 rounded text-amber-700">SLA/Action</span>
-                  </button>
-                  <button
-                    onClick={() => handleRoleSwitch("ADMIN")}
-                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-slate-50 flex items-center justify-between ${
-                      user?.role === "ADMIN" ? "font-bold text-purple-700 bg-purple-50/50" : "text-slate-700"
-                    }`}
-                  >
-                    <span>Admin Console</span>
-                    <span className="text-[10px] bg-purple-100 px-1.5 py-0.5 rounded text-purple-700">Analytics</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Notifications Link */}
-            <Link
-              href="/notifications"
-              className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-bharat-saffron rounded-full ring-2 ring-white" />
-            </Link>
-
-            {/* User Profile / Auth */}
+            {/* User Profile / Auth Actions */}
             {user ? (
-              <div className="flex items-center space-x-2 pl-1 border-l border-slate-200">
+              <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
                 <Link
                   href="/profile"
                   className="flex items-center space-x-2 text-xs font-medium text-slate-700 hover:text-slate-900"
@@ -239,22 +190,19 @@ export const Navbar: React.FC = () => {
                   </div>
                   <div className="hidden xl:block text-left">
                     <p className="font-semibold text-slate-900 leading-tight">{user.full_name}</p>
-                    <p className="text-[10px] text-slate-500">{user.role}</p>
+                    <p className="text-[10px] text-emerald-600 font-semibold">{user.role}</p>
                   </div>
                 </Link>
                 <button
-                  onClick={async () => {
-                    await logout();
-                    router.push("/login");
-                  }}
+                  onClick={handleLogout}
                   className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors ml-1"
                   title="Sign Out of Citizen Session"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center space-x-1.5">
+              <div className="flex items-center space-x-2">
                 <Link
                   href="/login"
                   className="text-xs font-semibold px-3 py-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
@@ -263,14 +211,14 @@ export const Navbar: React.FC = () => {
                 </Link>
                 <Link
                   href="/register"
-                  className="text-xs font-semibold px-3 py-1.5 bg-bharat-blue hover:bg-bharat-navy text-white rounded-lg transition-colors shadow-xs"
+                  className="text-xs font-semibold px-3.5 py-1.5 bg-bharat-blue hover:bg-bharat-navy text-white rounded-lg transition-colors shadow-xs"
                 >
                   {t("nav_register")}
                 </Link>
               </div>
             )}
 
-            {/* Mobile menu toggle */}
+            {/* Mobile menu toggle (Only shown when user is logged in or for mobile drawer) */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
@@ -284,108 +232,129 @@ export const Navbar: React.FC = () => {
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2">
-          <Link
-            href="/dashboard"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_dashboard")}
-          </Link>
-          <Link
-            href="/assistant"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-bharat-royal bg-blue-50/50"
-          >
-            {t("nav_assistant")}
-          </Link>
-          <Link
-            href="/services"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_services")}
-          </Link>
-          <Link
-            href="/complaints"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_complaints")}
-          </Link>
-          <Link
-            href="/education"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_education")}
-          </Link>
-          <Link
-            href="/agriculture"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_agriculture")}
-          </Link>
-          <Link
-            href="/healthcare"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_healthcare")}
-          </Link>
-          <Link
-            href="/financial-inclusion"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_finance")}
-          </Link>
-          <Link
-            href="/sustainability"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_sustainability")}
-          </Link>
-          <Link
-            href="/impact"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_impact")}
-          </Link>
-          <Link
-            href="/innovation"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t("nav_innovation")}
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href="/home"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Home
+              </Link>
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_dashboard")}
+              </Link>
+              <Link
+                href="/assistant"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-bharat-royal bg-blue-50/50"
+              >
+                {t("nav_assistant")}
+              </Link>
+              <Link
+                href="/services"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_services")}
+              </Link>
+              <Link
+                href="/complaints"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_complaints")}
+              </Link>
+              <Link
+                href="/education"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_education")}
+              </Link>
+              <Link
+                href="/agriculture"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_agriculture")}
+              </Link>
+              <Link
+                href="/healthcare"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_healthcare")}
+              </Link>
+              <Link
+                href="/financial-inclusion"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_finance")}
+              </Link>
+              <Link
+                href="/sustainability"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_sustainability")}
+              </Link>
+              <Link
+                href="/impact"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_impact")}
+              </Link>
+              <Link
+                href="/innovation"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("nav_innovation")}
+              </Link>
 
-          {/* Mobile Role Switcher */}
-          <div className="pt-3 border-t border-slate-200">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Role View Switcher</p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={() => { handleRoleSwitch("CITIZEN"); setMobileMenuOpen(false); }}
-                className="py-1.5 text-xs font-semibold rounded bg-blue-50 text-bharat-royal border border-blue-200"
+              <div className="pt-3 border-t border-slate-200">
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full py-2 text-center text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center justify-center space-x-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out of Citizen Session</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3 py-2">
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block w-full py-2.5 text-center text-sm font-bold text-bharat-navy bg-slate-100 hover:bg-slate-200 rounded-xl"
               >
-                Citizen
-              </button>
-              <button
-                onClick={() => { handleRoleSwitch("OFFICER"); setMobileMenuOpen(false); }}
-                className="py-1.5 text-xs font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200"
+                Login with WhatsApp OTP
+              </Link>
+              <Link
+                href="/register"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block w-full py-2.5 text-center text-sm font-bold text-white bg-bharat-blue hover:bg-bharat-navy rounded-xl shadow-xs"
               >
-                Officer
-              </button>
-              <button
-                onClick={() => { handleRoleSwitch("ADMIN"); setMobileMenuOpen(false); }}
-                className="py-1.5 text-xs font-semibold rounded bg-purple-50 text-purple-700 border border-purple-200"
-              >
-                Admin
-              </button>
+                Register as Citizen
+              </Link>
+              <div className="pt-2 flex items-center justify-center space-x-4 text-xs text-slate-500">
+                <Link href="/terms" onClick={() => setMobileMenuOpen(false)}>Terms of Service</Link>
+                <span>•</span>
+                <Link href="/privacy" onClick={() => setMobileMenuOpen(false)}>Privacy Policy</Link>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </header>

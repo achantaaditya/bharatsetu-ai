@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { api } from "@/lib/api";
@@ -13,11 +14,13 @@ import {
   Check, 
   AlertCircle,
   HelpCircle,
-  Lock
+  Lock,
+  LogOut
 } from "lucide-react";
 
 export default function ProfilePage() {
-  const { user, refreshUser } = useAuth();
+  const router = useRouter();
+  const { user, refreshUser, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
   const [fullName, setFullName] = useState("");
@@ -371,6 +374,27 @@ export default function ProfilePage() {
           </button>
         </div>
       </form>
+
+      {/* Active Session Management */}
+      <div className="mt-8 bg-white p-6 rounded-2xl border border-red-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Active Citizen Session</h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Authenticated via Wakit WhatsApp OTP. Signing out will clear your session token and lock access to protected citizen portals.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await logout();
+            router.push("/login");
+          }}
+          className="px-4 py-2.5 text-xs font-bold text-red-600 hover:text-white bg-red-50 hover:bg-red-600 border border-red-200 hover:border-red-600 rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 flex-shrink-0"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Sign Out of Citizen Session</span>
+        </button>
+      </div>
     </div>
   );
 }
