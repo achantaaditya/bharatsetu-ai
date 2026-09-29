@@ -94,31 +94,118 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
       return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
     }
 
-    const user = (await db.profiles.getById(payload.userId)) || getUserById(payload.userId) || {
-      id: payload.userId,
-      email: payload.email || "citizen@bharatsetu.in",
-      full_name: payload.name || "Citizen of Bharat",
-      phone_number: payload.mobile,
-      role: payload.role || "CITIZEN",
-      is_active: true,
-      is_verified: true,
-      created_at: new Date().toISOString(),
-      profile: {
-        id: `prof-${payload.userId}`,
-        user_id: payload.userId,
-        state: "Telangana",
-        district: "Hyderabad",
-        preferred_language: "en",
-        is_farmer: false,
-        is_student: false,
+    let user = (await db.profiles.getById(payload.userId)) || getUserById(payload.userId);
+    if (!user && payload.mobile) {
+      user = await db.profiles.getByMobile(payload.mobile);
+    }
+    if (!user) {
+      user = {
+        id: payload.userId,
+        email: payload.email || `${payload.userId}@bharatsetu.in`,
+        full_name: payload.name || "Citizen of Bharat",
+        phone_number: payload.mobile,
+        role: payload.role || "CITIZEN",
+        is_active: true,
+        is_verified: true,
         created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      }
-    };
+        profile: {
+          id: `prof-${payload.userId}`,
+          user_id: payload.userId,
+          state: "Telangana",
+          district: "Hyderabad",
+          preferred_language: "en",
+          social_category: "General Citizen",
+          is_farmer: false,
+          is_student: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        }
+      };
+    }
     return NextResponse.json(user);
   }
 
-  // 3. Schemes & Services
+  // 3. Health Endpoints (GET)
+  if (endpoint === "health/facilities") {
+    const state = req.nextUrl.searchParams.get("state") || undefined;
+    const district = req.nextUrl.searchParams.get("district") || undefined;
+    const mandal = req.nextUrl.searchParams.get("mandal") || undefined;
+    const pincode = req.nextUrl.searchParams.get("pincode") || undefined;
+    const facility_type = req.nextUrl.searchParams.get("facility_type") || undefined;
+    const emergencyParam = req.nextUrl.searchParams.get("emergency_available");
+    const emergency_available = emergencyParam !== null ? emergencyParam === "true" : undefined;
+    const search = req.nextUrl.searchParams.get("search") || undefined;
+
+    const facilities = await db.health.listFacilities({
+      state,
+      district,
+      mandal,
+      pincode,
+      facility_type,
+      emergency_available,
+      search
+    });
+    return NextResponse.json(facilities);
+  }
+
+  if (endpoint.startsWith("health/facilities/")) {
+    const parts = endpoint.split("/");
+    const id = parts[2];
+    const facility = await db.health.getFacilityById(id);
+    if (facility) return NextResponse.json(facility);
+    return NextResponse.json({ error: "Health facility not found" }, { status: 404 });
+  }
+
+  if (endpoint === "health/janaushadhi") {
+    const state = req.nextUrl.searchParams.get("state") || undefined;
+    const district = req.nextUrl.searchParams.get("district") || undefined;
+    const pincode = req.nextUrl.searchParams.get("pincode") || undefined;
+    const search = req.nextUrl.searchParams.get("search") || undefined;
+
+    const kendras = await db.health.listJanAushadhi({
+      state,
+      district,
+      pincode,
+      search
+    });
+    return NextResponse.json(kendras);
+  }
+
+  if (endpoint === "health/schemes") {
+    const schemes = await db.health.listSchemes();
+    return NextResponse.json(schemes);
+  }
+
+  if (endpoint === "health/services") {
+    const services = await db.health.listServices();
+    return NextResponse.json(services);
+  }
+
+  if (endpoint === "health/abha/info") {
+    return NextResponse.json({
+      title: "Ayushman Bharat Health Account (ABHA)",
+      subtitle: "Your Digital Health Identity under Ayushman Bharat Digital Mission (ABDM)",
+      description: "ABHA is a 14-digit number that uniquely identifies you as a participant in India's digital healthcare ecosystem. It establishes a strong, verifiable identity across participating public and private hospitals, diagnostic labs, and pharmacies.",
+      benefits: [
+        "Unique & Trustworthy Identity: Recognized across healthcare providers throughout India.",
+        "Consolidated Health Records: Link lab reports, prescriptions, and discharge summaries in one secure health locker.",
+        "Seamless OPD Registration: Scan-and-Share QR code eliminates long queues at hospital registration counters.",
+        "Informed & Explicit Consent: You control who accesses your health records and for how long. No access is granted without OTP or biometric authorization.",
+        "Paperless & Portable: Access your longitudinal medical history anytime, anywhere across state borders."
+      ],
+      official_url: "https://abha.abdm.gov.in/",
+      registration_steps: [
+        "1. Visit the official ABDM portal at abha.abdm.gov.in or open the ABHA Mobile App.",
+        "2. Choose registration via Aadhaar (recommended) or Driving License.",
+        "3. Enter your 12-digit Aadhaar number and authenticate via UIDAI OTP sent to your linked mobile.",
+        "4. Choose your personalized ABHA address (e.g. yourname@abdm).",
+        "5. Instantly download your official ABHA Digital Card with QR code."
+      ],
+      compliance_notice: "BharatSetu AI adheres strictly to the Digital Personal Data Protection (DPDP) Act 2023. We never store your Aadhaar or ABHA credentials without explicit session consent."
+    });
+  }
+
+  // 4. Schemes & Services
   if (endpoint === "schemes" || endpoint === "services") {
     const category = req.nextUrl.searchParams.get("category") || undefined;
     const state = req.nextUrl.searchParams.get("state") || undefined;
@@ -431,8 +518,14 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
   if (endpoint === "profile/update" || endpoint === "users/profile") {
     let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
-    const payload = token ? verifySessionToken(token) : null;
-    const userId = payload?.userId || body.user_id || "usr-citizen";
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Authentication required to update profile." }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: "Session expired or invalid." }, { status: 401 });
+    }
+    const userId = payload.userId;
 
     const updated = await db.profiles.updateProfileDetails(userId, {
       full_name: body.full_name,
@@ -449,10 +542,93 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
     return NextResponse.json({ success: true, user: updated });
   }
 
-  // 4. Complaint Creation
+  // 4. Healthcare Scheme Search (POST)
+  if (endpoint === "health/schemes/search") {
+    const searchResult = await db.health.searchSchemes({
+      age_group: body.age_group,
+      gender: body.gender,
+      state: body.state,
+      district: body.district,
+      citizen_category: body.citizen_category,
+      income_range: body.income_range,
+      is_senior_citizen: body.is_senior_citizen,
+      has_disability: body.has_disability
+    });
+    return NextResponse.json(searchResult);
+  }
+
+  // 5. Healthcare Grievance (POST)
+  if (endpoint === "health/grievance") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Authentication required to file a healthcare grievance." }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: "Session expired or invalid. Please sign in again." }, { status: 401 });
+    }
+
+    if (!body.facility_name || !body.category || !body.description) {
+      return NextResponse.json({ success: false, error: "Facility name, grievance category, and description are required." }, { status: 400 });
+    }
+
+    // 1. Register in health repository
+    const grievance = await db.health.createGrievance({
+      citizen_id: payload.userId,
+      facility_name: body.facility_name,
+      facility_id: body.facility_id,
+      category: body.category,
+      severity: body.severity || "MEDIUM",
+      description: body.description,
+      location_address: body.location_address || body.facility_name,
+      latitude: body.latitude,
+      longitude: body.longitude,
+      photo_url: body.photo_url
+    });
+
+    // 2. Also register into main complaints table under DEPT_HEALTH so resolution officers see it
+    try {
+      await db.complaints.create({
+        citizen_id: payload.userId,
+        category: "Healthcare & Public Hospitals",
+        subcategory: body.category,
+        title: `[Healthcare: ${body.facility_name}] ${body.category}`,
+        description: body.description,
+        address: body.location_address || body.facility_name,
+        latitude: body.latitude,
+        longitude: body.longitude,
+        priority: grievance.priority as any,
+        priority_score: grievance.priority_score,
+        sla_hours: grievance.sla_hours,
+        attachments: body.photo_url ? [{ url: body.photo_url, file_type: "image/jpeg", file_size: 102400 }] : []
+      });
+    } catch (e) {
+      console.warn("[Grievance Routing] Primary complaint bridge sync note:", e);
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Healthcare grievance registered successfully.",
+      grievance
+    });
+  }
+
+  // 6. Complaint Creation
   if (endpoint === "complaints") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Authentication required to file a grievance." }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: "Session expired or invalid." }, { status: 401 });
+    }
+    const citizenId = payload.userId;
+
     const newComp = await db.complaints.create({
-      citizen_id: body.citizen_id || "usr-citizen",
+      citizen_id: citizenId,
       category: body.category_id || body.category_name || "Roads & Public Infrastructure",
       subcategory: body.subcategory,
       title: body.title,
@@ -463,18 +639,29 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
       latitude: body.latitude,
       longitude: body.longitude,
       priority: body.priority,
-      sla_hours: body.sla_hours
+      sla_hours: body.sla_hours,
+      attachments: body.attachments
     });
 
     return NextResponse.json(newComp);
   }
 
-  // 5. Complaint Comment
+  // 7. Complaint Comment
   if (endpoint.startsWith("complaints/") && endpoint.endsWith("/comments")) {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Authentication required to post a comment." }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: "Session expired or invalid." }, { status: 401 });
+    }
+
     const complaintId = path[1];
     const comment = await db.complaints.addComment(
       complaintId,
-      body.user_id || "usr-citizen",
+      payload.userId,
       body.comment,
       body.is_internal
     );
@@ -491,7 +678,8 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
       conversationId: body.conversation_id,
       userId: payload?.userId,
       message: body.message || "",
-      language: body.language || "en"
+      language: body.language || "en",
+      mode: body.mode || "general"
     });
 
     return NextResponse.json(response);

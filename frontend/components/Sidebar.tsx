@@ -90,7 +90,7 @@ export const Sidebar: React.FC = () => {
           </span>
         </div>
         <p className="text-[11px] text-slate-500 mt-1 truncate">
-          {user?.full_name || "Citizen User"} ({user?.profile?.district || "National"})
+          {user?.full_name || "Authenticated Citizen"} {user?.profile?.district ? `• ${user.profile.district}` : ""}
         </p>
       </div>
 

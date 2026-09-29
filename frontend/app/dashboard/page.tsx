@@ -96,7 +96,9 @@ export default function CitizenDashboardPage() {
                 Namaste, {user?.full_name || "Citizen"}!
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
-                Location: <strong>{user?.profile?.district || "Hyderabad"}, {user?.profile?.state || "Telangana"}</strong>.
+                {user?.profile?.district && user?.profile?.state ? (
+                  <span>Registered Ward: <strong>{user.profile.district}, {user.profile.state}</strong> • </span>
+                ) : null}
                 Your single-window gateway for personalized welfare schemes and transparent grievance resolution.
               </p>
             </div>
@@ -105,18 +107,57 @@ export default function CitizenDashboardPage() {
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/complaints/new"
-                className="px-4 py-2.5 bg-bharat-saffron hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center space-x-1.5"
+                className="btn-premium px-4 py-2.5 bg-bharat-saffron hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center space-x-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Report Civic Issue</span>
               </Link>
               <Link
                 href="/assistant"
-                className="px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold rounded-xl transition-all flex items-center space-x-1.5"
+                className="btn-premium px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold rounded-xl transition-all flex items-center space-x-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>Ask AI Assistant</span>
               </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Authenticated Citizen Profile Summary Card (Requirement 2) */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 card-interactive">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-bharat-navy to-bharat-blue text-white flex items-center justify-center font-black text-lg shadow-sm">
+              {user?.full_name ? user.full_name[0].toUpperCase() : "C"}
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h2 className="text-base font-bold text-slate-900">{user?.full_name || "Citizen of Bharat"}</h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  {user?.role || "CITIZEN"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {user?.phone_number ? `Verified Mobile: ${user.phone_number}` : "Verified Citizen Session"}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-5">
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">State</span>
+              <span className="font-bold text-slate-800">{user?.profile?.state || "Not specified"}</span>
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">District</span>
+              <span className="font-bold text-slate-800">{user?.profile?.district || "Not specified"}</span>
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Language</span>
+              <span className="font-bold text-slate-800 uppercase">{user?.profile?.preferred_language || "EN"}</span>
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Category</span>
+              <span className="font-bold text-bharat-royal">{user?.profile?.social_category || "General Citizen"}</span>
             </div>
           </div>
         </div>

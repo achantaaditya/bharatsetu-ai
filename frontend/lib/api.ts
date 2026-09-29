@@ -669,7 +669,7 @@ class ApiClient {
 
   // AI Citizen Assistant
   ai = {
-    chat: async (data: { conversation_id?: string; message: string; language?: string; user_context?: any }): Promise<AIChatResponse> => {
+    chat: async (data: { conversation_id?: string; message: string; language?: string; user_context?: any; mode?: string }): Promise<AIChatResponse> => {
       try {
         return await this.request<AIChatResponse>("/ai/chat", {
           method: "POST",
@@ -680,6 +680,34 @@ class ApiClient {
         // High quality offline fallback
         const msg = (data.message || "").toLowerCase();
         const lang = data.language || "en";
+
+        // Check for medical emergency symptoms
+        const emergencyKeywords = ["chest pain", "breath", "heart", "unconscious", "bleeding", "stroke", "paralysis", "pain", "108"];
+        const isEmergency = emergencyKeywords.some(k => msg.includes(k));
+
+        if (isEmergency) {
+          return {
+            conversation_id: "demo-conv-" + Date.now(),
+            message:
+              lang === "te"
+                ? "🚨 అత్యవసర వైద్య హెచ్చరిక: ప్రాణాంతక లక్షణాలు (ఛాతీ నొప్పి, శ్వాస ఆడకపోవడం, తీవ్ర రక్తస్రావం) కనిపిస్తే ఆలస్యం చేయకుండా వెంటనే 108 అంబులెన్స్‌కు కాల్ చేయండి లేదా సమీప ప్రభుత్వ ఆసుపత్రి అత్యవసర విభాగానికి వెళ్లండి. భారతసేతు ప్లాట్‌ఫారమ్ వైద్య చికిత్స లేదా ప్రిస్క్రిప్షన్ ఇవ్వదు."
+                : lang === "hi"
+                ? "🚨 आपातकालीन स्वास्थ्य चेतावनी: यदि आपको या किसी अन्य को सीने में तेज दर्द, सांस लेने में तकलीफ या गंभीर रक्तस్రావ जैसे लक्षण हैं, तो तुरंत 108 एम्बुलेंस पर कॉल करें। भारतसेతు कोई चिकित्सीय निदान या नुस्खा नहीं देता।"
+                : "🚨 EMERGENCY MEDICAL NOTICE: If you or someone nearby is experiencing chest pain, difficulty breathing, or severe trauma, immediately dial 108 for an Emergency Ambulance or reach the nearest hospital casualty. BharatSetu does not provide clinical diagnosis or prescriptions.",
+            intent: "MEDICAL_EMERGENCY_ALERT",
+            category: "Emergency Healthcare",
+            recommended_actions: [
+              { label: "🚨 Dial 108 Ambulance", action_type: "EXTERNAL_URL", payload: { url: "tel:108" } },
+              { label: "🏥 Find Emergency Hospital", action_type: "NAVIGATE_SERVICE", payload: { path: "/healthcare/hospitals?emergency=true" } },
+              { label: "📞 Dial 104 Health Helpline", action_type: "EXTERNAL_URL", payload: { url: "tel:104" } }
+            ],
+            service_recommendations: [],
+            sources: ["National Health Mission", "MoHFW Emergency Services"],
+            disclaimer: "EMERGENCY: Immediate in-person medical care or dialing 108 is required.",
+            is_emergency: true,
+            emergency_guidance: "Immediate Action Required: Dial 108 for Ambulance or proceed to Hospital Casualty."
+          };
+        }
 
         // P7: Civic Emergency Hazard Detection (e.g. "open manhole near school")
         if (msg.includes("manhole") || msg.includes("drain") || (msg.includes("school") && msg.includes("open")) || msg.includes("gutter") || msg.includes("hole")) {
@@ -1172,6 +1200,117 @@ class ApiClient {
       } catch {
         return { success: true, url: file_data };
       }
+    }
+  };
+
+  // Healthcare Module APIs
+  health = {
+    getFacilities: async (filter?: {
+      state?: string;
+      district?: string;
+      mandal?: string;
+      pincode?: string;
+      facility_type?: string;
+      emergency_available?: boolean;
+      search?: string;
+    }) => {
+      const q = new URLSearchParams();
+      if (filter?.state && filter.state !== "All States" && filter.state !== "All") q.append("state", filter.state);
+      if (filter?.district && filter.district !== "All Districts" && filter.district !== "All") q.append("district", filter.district);
+      if (filter?.mandal && filter.mandal !== "All") q.append("mandal", filter.mandal);
+      if (filter?.pincode) q.append("pincode", filter.pincode);
+      if (filter?.facility_type && filter.facility_type !== "All Types" && filter.facility_type !== "All") q.append("facility_type", filter.facility_type);
+      if (filter?.emergency_available !== undefined) q.append("emergency_available", String(filter.emergency_available));
+      if (filter?.search) q.append("search", filter.search);
+
+      const qs = q.toString() ? `?${q.toString()}` : "";
+      return await this.request<any[]>(`/health/facilities${qs}`);
+    },
+
+    getFacilityById: async (id: string) => {
+      return await this.request<any>(`/health/facilities/${id}`);
+    },
+
+    getJanAushadhi: async (filter?: {
+      state?: string;
+      district?: string;
+      pincode?: string;
+      search?: string;
+    }) => {
+      const q = new URLSearchParams();
+      if (filter?.state && filter.state !== "All States" && filter.state !== "All") q.append("state", filter.state);
+      if (filter?.district && filter.district !== "All Districts" && filter.district !== "All") q.append("district", filter.district);
+      if (filter?.pincode) q.append("pincode", filter.pincode);
+      if (filter?.search) q.append("search", filter.search);
+
+      const qs = q.toString() ? `?${q.toString()}` : "";
+      return await this.request<any[]>(`/health/janaushadhi${qs}`);
+    },
+
+    getSchemes: async () => {
+      return await this.request<any[]>("/health/schemes");
+    },
+
+    searchSchemes: async (criteria: {
+      age_group?: string;
+      gender?: string;
+      state?: string;
+      district?: string;
+      citizen_category?: string;
+      income_range?: string;
+      is_senior_citizen?: boolean;
+      has_disability?: boolean;
+    }) => {
+      return await this.request<{
+        schemes: any[];
+        disclaimer: string;
+      }>("/health/schemes/search", {
+        method: "POST",
+        body: JSON.stringify(criteria)
+      });
+    },
+
+    getServices: async () => {
+      return await this.request<any[]>("/health/services");
+    },
+
+    getAbhaInfo: async () => {
+      return await this.request<any>("/health/abha/info");
+    },
+
+    submitGrievance: async (data: {
+      facility_name: string;
+      facility_id?: string;
+      category: string;
+      severity: string;
+      description: string;
+      location_address: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      photo_url?: string;
+    }) => {
+      return await this.request<{
+        success: boolean;
+        message: string;
+        grievance: any;
+      }>("/health/grievance", {
+        method: "POST",
+        body: JSON.stringify(data)
+      });
+    },
+
+    createGrievance: async (data: {
+      facility_name: string;
+      facility_id?: string;
+      category: string;
+      severity: string;
+      description: string;
+      location_address: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      photo_url?: string;
+    }) => {
+      return await this.health.submitGrievance(data);
     }
   };
 }

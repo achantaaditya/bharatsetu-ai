@@ -12,8 +12,10 @@ import {
   IComplaintsRepository,
   ISchemesRepository,
   INotificationsRepository,
-  IAnalyticsRepository
+  IAnalyticsRepository,
+  IHealthRepository
 } from "./types";
+import { ResilientHealthRepository, SupabaseHealthRepository } from "./health-repository";
 import {
   SupabaseProfilesRepository,
   SupabaseComplaintsRepository,
@@ -34,12 +36,14 @@ const resilientComplaints = new ResilientComplaintsRepository();
 const resilientSchemes = new ResilientSchemesRepository();
 const resilientNotifications = new ResilientNotificationsRepository();
 const resilientAnalytics = new ResilientAnalyticsRepository();
+const resilientHealth = new ResilientHealthRepository();
 
 const supabaseProfiles = new SupabaseProfilesRepository();
 const supabaseComplaints = new SupabaseComplaintsRepository();
 const supabaseSchemes = new SupabaseSchemesRepository();
 const supabaseNotifications = new SupabaseNotificationsRepository();
 const supabaseAnalytics = new SupabaseAnalyticsRepository();
+const supabaseHealth = new SupabaseHealthRepository();
 
 function useSupabase(): boolean {
   return isServerSupabaseConfigured();
@@ -290,5 +294,50 @@ export const db = {
       }
       return resilientAnalytics.getImpactMetrics();
     }
-  } as IAnalyticsRepository
+  } as IAnalyticsRepository,
+
+  health: {
+    listFacilities: async (filter?: any) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseHealth.listFacilities(filter);
+        } catch (e) {
+          console.warn("[DB] Supabase health.listFacilities fallback:", e);
+        }
+      }
+      return resilientHealth.listFacilities(filter);
+    },
+    getFacilityById: async (id: string) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseHealth.getFacilityById(id);
+        } catch (e) {
+          console.warn("[DB] Supabase health.getFacilityById fallback:", e);
+        }
+      }
+      return resilientHealth.getFacilityById(id);
+    },
+    listJanAushadhi: async (filter?: any) => {
+      return resilientHealth.listJanAushadhi(filter);
+    },
+    listSchemes: async () => {
+      return resilientHealth.listSchemes();
+    },
+    searchSchemes: async (criteria: any) => {
+      return resilientHealth.searchSchemes(criteria);
+    },
+    listServices: async () => {
+      return resilientHealth.listServices();
+    },
+    createGrievance: async (input: any) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseHealth.createGrievance(input);
+        } catch (e) {
+          console.warn("[DB] Supabase health.createGrievance fallback:", e);
+        }
+      }
+      return resilientHealth.createGrievance(input);
+    }
+  } as IHealthRepository
 };

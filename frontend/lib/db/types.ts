@@ -71,3 +71,148 @@ export interface IAnalyticsRepository {
   getAdminMetrics(): Promise<any>;
   getImpactMetrics(): Promise<ImpactMetrics>;
 }
+
+export interface HealthFacility {
+  id: string;
+  name: string;
+  facility_type: string;
+  state: string;
+  district: string;
+  mandal?: string;
+  address: string;
+  pincode: string;
+  latitude?: number;
+  longitude?: number;
+  phone?: string;
+  phone_number?: string;
+  emergency_available: boolean;
+  opd_available: boolean;
+  opd_timings?: string;
+  bed_capacity?: number;
+  ayushman_empaneled?: boolean;
+  source: string;
+  last_verified_at: string;
+}
+
+export interface JanAushadhiKendra {
+  id: string;
+  kendra_code: string;
+  name: string;
+  kendra_name?: string;
+  address: string;
+  district: string;
+  state: string;
+  pincode: string;
+  phone?: string;
+  phone_number?: string;
+  operating_agency?: string;
+  operating_hours?: string;
+  source: string;
+  official_url: string;
+  last_verified_at: string;
+}
+
+export interface HealthScheme {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  state: string;
+  state_applicability?: string;
+  ministry_department?: string;
+  eligibility: any;
+  eligibility_indicators?: string[];
+  documents?: string[];
+  required_documents?: string[];
+  benefits: string;
+  official_url?: string;
+  official_portal_url?: string;
+  source?: string;
+  last_verified?: string;
+  last_verified_at?: string;
+}
+
+export interface HealthService {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  benefits?: string;
+  charges_info?: string;
+  delivery_mode?: string;
+  delivery_centres?: string[];
+  target_beneficiary?: string;
+  official_portal?: string;
+  official_guideline_url?: string;
+  source: string;
+  last_verified_at?: string;
+}
+
+export interface HealthGrievance {
+  id: string;
+  ticket_number: string;
+  citizen_id: string;
+  facility_name: string;
+  facility_id?: string;
+  category: string;
+  severity: string;
+  description: string;
+  location_address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  photo_url?: string;
+  status: string;
+  priority: string;
+  priority_score: number;
+  sla_hours: number;
+  sla_deadline: string;
+  created_at: string;
+}
+
+export interface IHealthRepository {
+  listFacilities(filter?: {
+    state?: string;
+    district?: string;
+    mandal?: string;
+    pincode?: string;
+    facility_type?: string;
+    emergency_available?: boolean;
+    search?: string;
+  }): Promise<HealthFacility[]>;
+  getFacilityById(id: string): Promise<HealthFacility | null>;
+  listJanAushadhi(filter?: {
+    state?: string;
+    district?: string;
+    pincode?: string;
+    search?: string;
+  }): Promise<JanAushadhiKendra[]>;
+  listSchemes(): Promise<HealthScheme[]>;
+  searchSchemes(criteria: {
+    age_group?: string;
+    gender?: string;
+    state?: string;
+    district?: string;
+    citizen_category?: string;
+    income_range?: string;
+    is_senior_citizen?: boolean;
+    has_disability?: boolean;
+  }): Promise<{
+    schemes: Array<HealthScheme & { relevanceScore: number; matchReasons: string[] }>;
+    disclaimer: string;
+  }>;
+  listServices(): Promise<HealthService[]>;
+  createGrievance(input: {
+    citizen_id: string;
+    facility_name: string;
+    facility_id?: string;
+    category: string;
+    severity: string;
+    description: string;
+    location_address: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    photo_url?: string;
+  }): Promise<HealthGrievance>;
+}
+

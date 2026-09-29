@@ -133,6 +133,17 @@ export const Navbar: React.FC = () => {
                 )}
               </Link>
               <Link
+                href="/healthcare"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname.startsWith("/healthcare") ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                {t("nav_healthcare")}
+                {pathname.startsWith("/healthcare") && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
+              </Link>
+              <Link
                 href="/impact"
                 className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
                   pathname === "/impact" ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"

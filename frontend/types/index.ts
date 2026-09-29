@@ -256,6 +256,8 @@ export interface AIChatResponse {
   };
   sources: string[];
   disclaimer: string;
+  is_emergency?: boolean;
+  emergency_guidance?: string;
 }
 
 export interface Notification {

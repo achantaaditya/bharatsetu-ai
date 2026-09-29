@@ -27,29 +27,48 @@ Your mission is to connect Indian citizens with verified public welfare schemes,
 
 STRICT GUIDELINES:
 1. Always ground your scheme recommendations in real Indian public welfare initiatives (PM-KISAN, PMFBY, Ayushman Bharat PM-JAY, NSP, PMJDY, PMAY, PM-MUDRA, PM-SVANidhi, Atal Pension Yojana, Sukanya Samriddhi, etc.).
-2. Always cite the official government portal domain (e.g. pmkisan.gov.in, pmjay.gov.in, scholarships.gov.in, india.gov.in).
+2. Always cite the official government portal domain (e.g. pmkisan.gov.in, pmjay.gov.in, scholarships.gov.in, abha.abdm.gov.in, esanjeevani.mohfw.gov.in, janaushadhi.gov.in, india.gov.in).
 3. If the citizen is writing in Hindi or Telugu, respond in that language or bilingual format.
-4. If the citizen wants to report a civic issue (pothole, water contamination, streetlight, drainage, electricity), provide clear steps to file a grievance and summarize the key details for their complaint.
-5. Never invent or hallucinate non-existent government programs.`;
+4. If the citizen wants to report a civic or healthcare issue (pothole, hospital staff absence, medicine shortage, broken road), provide clear steps to file a grievance and summarize key details.
+5. HEALTHCARE & MEDICAL SAFETY GUARDRAILS (CRITICAL):
+   - You are strictly an informational assistant. NEVER provide a clinical medical diagnosis.
+   - NEVER prescribe medications, pharmaceutical drugs, or therapeutic dosages.
+   - ALWAYS advise consulting a certified medical practitioner or visiting a government hospital/PHC/CHC.
+   - For life-threatening emergencies (chest pain, shortness of breath, loss of consciousness, heavy bleeding, stroke symptoms), urgently instruct the citizen to call 108 Emergency Ambulance or visit the nearest hospital casualty.
+6. Never invent or hallucinate non-existent government programs.`;
+
+const EMERGENCY_SYMPTOMS = [
+  "chest pain", "heart attack", "difficulty breathing", "cannot breathe", "shortness of breath",
+  "breathless", "unconscious", "unconsciousness", "fainted", "severe bleeding", "profuse bleeding",
+  "stroke", "paralysis", "head injury", "convulsion", "seizure", "choking", "poisoning",
+  "గుండె నొప్పి", "ఛాతీ నొప్పి", "శ్వాస ఆడటం లేదు", "స్పృహ తప్పి", "తీవ్ర రక్తస్రావం",
+  "सीने में दर्द", "सांस लेने में तकलीफ", "बेहोश", "दौरा", "खून बह रहा", "लकवा"
+];
 
 export async function processAIChat({
   conversationId,
   userId,
   message,
-  language = "en"
+  language = "en",
+  mode = "general"
 }: {
   conversationId?: string;
   userId?: string;
   message: string;
   language?: string;
+  mode?: string;
 }): Promise<AIChatResponse> {
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
 
+  const lowerMsg = message.toLowerCase();
+
+  // Check for medical emergency symptoms
+  const isEmergency = EMERGENCY_SYMPTOMS.some((sym) => lowerMsg.includes(sym));
+
   // 1. Retrieve Grounded Schemes (RAG Retrieval)
   const schemes = await db.schemes.list();
-  const lowerMsg = message.toLowerCase();
 
   // Match relevant schemes
   const relevantSchemes = schemes.filter((s) => {
@@ -65,12 +84,15 @@ export async function processAIChat({
   let intent = "GENERAL_SERVICE_DISCOVERY";
   let category = "Public Services";
 
-  if (lowerMsg.includes("crop") || lowerMsg.includes("farm") || lowerMsg.includes("రైతు") || lowerMsg.includes("పంట") || lowerMsg.includes("किसान") || lowerMsg.includes("kisan") || lowerMsg.includes("agriculture")) {
-    intent = "AGRICULTURE_SUPPORT";
-    category = "Agriculture";
-  } else if (lowerMsg.includes("health") || lowerMsg.includes("hospital") || lowerMsg.includes("doctor") || lowerMsg.includes("ayushman") || lowerMsg.includes("ఆరోగ్యం") || lowerMsg.includes("इलाज") || lowerMsg.includes("दवा")) {
+  if (isEmergency) {
+    intent = "MEDICAL_EMERGENCY_ALERT";
+    category = "Emergency Healthcare";
+  } else if (mode === "healthcare" || lowerMsg.includes("health") || lowerMsg.includes("hospital") || lowerMsg.includes("doctor") || lowerMsg.includes("ayushman") || lowerMsg.includes("abha") || lowerMsg.includes("janaushadhi") || lowerMsg.includes("esanjeevani") || lowerMsg.includes("ఆరోగ్యం") || lowerMsg.includes("ఇలాజ్") || lowerMsg.includes("दवा") || lowerMsg.includes("इलाज")) {
     intent = "HEALTHCARE_ACCESS";
     category = "Healthcare";
+  } else if (lowerMsg.includes("crop") || lowerMsg.includes("farm") || lowerMsg.includes("రైతు") || lowerMsg.includes("పంట") || lowerMsg.includes("किसान") || lowerMsg.includes("kisan") || lowerMsg.includes("agriculture")) {
+    intent = "AGRICULTURE_SUPPORT";
+    category = "Agriculture";
   } else if (lowerMsg.includes("scholarship") || lowerMsg.includes("student") || lowerMsg.includes("school") || lowerMsg.includes("college") || lowerMsg.includes("చదువు") || lowerMsg.includes("छात्रवृत्ति")) {
     intent = "EDUCATION_SUPPORT";
     category = "Education";
@@ -198,20 +220,27 @@ ${selectedSchemes.map((s) => `- ${s.name} (${s.category}): ${s.description} | Be
 
   // 4. Grounded Local Intelligence Fallback (High-fidelity multi-lingual response)
   if (!generatedAnswer) {
-    if (intent === "AGRICULTURE_SUPPORT") {
+    if (isEmergency) {
+      generatedAnswer =
+        language === "te"
+          ? "⚠️ అత్యవసర వైద్య హెచ్చరిక: ఛాతీ నొప్పి, శ్వాస ఆడకపోవడం, అపస్మారక స్థితి లేదా తీవ్ర రక్తస్రావం వంటి ప్రాణాంతక లక్షణాలు కనిపిస్తే ఆలస్యం చేయకుండా వెంటనే 108 అంబులెన్స్‌కు కాల్ చేయండి లేదా సమీపంలోని ప్రభుత్వ ఆసుపత్రి అత్యవసర విభాగానికి (Emergency / Casualty) వెళ్లండి. భారతసేతు ప్లాట్‌ఫారమ్ వైద్య నిర్ధారణ లేదా చికిత్స ఇవ్వదు."
+          : language === "hi"
+          ? "⚠️ आपातकालीन स्वास्थ्य चेतावनी: यदि आपको या किसी अन्य व्यक्ति को सीने में तेज दर्द, सांस लेने में अत्यधिक कठिनाई, बेहोशी या गंभीर रक्तस्राव जैसे लक्षण हैं, तो तुरंत 108 पर एम्बुलेंस हेतु कॉल करें अथवा निकटतम सरकारी अस्पताल के इमरजेंसी वार्ड में जाएं। भारतसेतु कोई चिकित्सीय निदान या नुस्खा प्रदान नहीं करता।"
+          : "⚠️ EMERGENCY MEDICAL NOTICE: If you or someone nearby is experiencing chest pain, severe shortness of breath, sudden numbness/paralysis, severe trauma, or unconsciousness, immediately dial 108 for an Emergency Ambulance or proceed immediately to the nearest hospital casualty/emergency room. BharatSetu AI is strictly an informational guide and cannot provide clinical diagnosis or medication prescriptions.";
+    } else if (intent === "HEALTHCARE_ACCESS") {
+      generatedAnswer =
+        language === "te"
+          ? "నమస్కారం! ఆయుష్మాన్ భారత్ PM-JAY కింద అర్హులైన పేద కుటుంబాలకు ప్రతి సంవత్సరం ₹5 లక్షల వరకు ఉచిత నగదు రహిత వైద్య చికిత్స అందుబాటులో ఉంది. అలాగే 70 ఏళ్లు పైబడిన సీనియర్ సిటిజన్లకు ప్రత్యేక ఆయుష్మాన్ వయో వందన కార్డు ద్వారా అదనపు రక్షణ లభిస్తుంది. నాణ్యమైన జనరిక్ మందుల కోసం ప్రధాన మంత్రి భారతీయ జనౌషధి కేంద్రాన్ని సందర్శించండి. అధికారిక పోర్టల్: pmjay.gov.in & janaushadhi.gov.in"
+          : language === "hi"
+          ? "नमस्ते! आयुष्मान भारत प्रधानमंत्री जन आरोग्य योजना (PM-JAY) के तहत पात्र परिवारों को प्रति वर्ष ₹5 लाख तक का कैशलेस अस्पताल उपचार मिलता है। साथ ही 70 वर्ष से अधिक आयु के वरिष्ठ नागरिकों के लिए विशेष वय वंदना कार्ड उपलब्ध है। सस्ती और गुणवत्तापूर्ण जेनेरिक दवाओं के लिए प्रधानमंत्री जन औषधि केंद्र का लाभ उठाएं। आधिकारिक पोर्टल: pmjay.gov.in & janaushadhi.gov.in"
+          : "Namaste! Under Ayushman Bharat PM-JAY, eligible families receive up to ₹5,00,000 per year for cashless secondary and tertiary hospitalization across 28,000+ empaneled hospitals. Seniors aged 70+ receive universal coverage under the Ayushman Vaya Vandana initiative. Affordable quality generic medicines (50-90% savings) are available at PM Jan Aushadhi Kendras. Official Portals: pmjay.gov.in, janaushadhi.gov.in, and esanjeevani.mohfw.gov.in.";
+    } else if (intent === "AGRICULTURE_SUPPORT") {
       generatedAnswer =
         language === "te"
           ? "నమస్కారం! భారతసేతు AI వ్యవసాయ సహాయక విభాగానికి స్వాగతం. అకాల వర్షాలు మరియు వాతావరణ మార్పుల వల్ల పంట నష్టపోయిన రైతులకు PMFBY (ప్రధాన మంత్రి ఫసల్ బీమా యోజన) కింద పూర్తి పరిహారం లభిస్తుంది. అర్హులైన రైతులకు PM-KISAN ద్వారా ఏటా ₹6,000 నగదు సహాయం నేరుగా బ్యాంక్ ఖాతాలో జమ అవుతుంది. అధికారిక పోర్టల్: pmkisan.gov.in & pmfby.gov.in"
           : language === "hi"
           ? "नमस्ते! भारतसेतु AI कृषि सहायता सेवा में आपका स्वागत है। प्राकृतिक आपदाओं या बेमौसम बारिश से फसल क्षति के लिए प्रधानमंत्री फसल बीमा योजना (PMFBY) के तहत दावा किया जा सकता है। पात्र किसान परिवारों को पीएम-किसान के तहत ₹6,000 की वार्षिक आर्थिक सहायता सीधे डीबीटी के माध्यम से मिलती है। आधिकारिक पोर्टल: pmkisan.gov.in & pmfby.gov.in"
           : "Namaste! Welcome to BharatSetu AI Agricultural Advisory. Farmers facing crop loss due to unseasonal rains can claim compensation under the Pradhan Mantri Fasal Bima Yojana (PMFBY). In addition, eligible landholding farmers receive ₹6,000 annually in three installments under PM-KISAN. Official Portals: pmkisan.gov.in & pmfby.gov.in";
-    } else if (intent === "HEALTHCARE_ACCESS") {
-      generatedAnswer =
-        language === "te"
-          ? "నమస్కారం! ఆయుష్మాన్ భారత్ PM-JAY కింద అర్హులైన పేద కుటుంబాలకు ప్రతి సంవత్సరం ₹5 లక్షల వరకు ఉచిత నగదు రహిత వైద్య చికిత్స అందుబాటులో ఉంది. దేశవ్యాప్తంగా ఉన్న 28,000+ అనుబంధ ఆసుపత్రులలో ఈ సేవలు లభిస్తాయి. అధికారిక పోర్టల్: pmjay.gov.in"
-          : language === "hi"
-          ? "नमस्ते! आयुष्मान भारत प्रधानमंत्री जन आरोग्य योजना (PM-JAY) के तहत पात्र परिवारों को प्रति वर्ष ₹5 लाख तक का कैशलेस अस्पताल उपचार मिलता है। देश भर के 28,000 से अधिक सूचीबद्ध अस्पतालों में यह सुविधा उपलब्ध है। आधिकारिक पोर्टल: pmjay.gov.in"
-          : "Namaste! Under Ayushman Bharat PM-JAY, eligible families receive up to ₹5,00,000 per year for cashless secondary and tertiary hospitalization across 28,000+ empaneled hospitals. Official Portal: pmjay.gov.in";
     } else if (intent === "EDUCATION_SUPPORT") {
       generatedAnswer =
         language === "te"
@@ -236,6 +265,12 @@ ${selectedSchemes.map((s) => `- ${s.name} (${s.category}): ${s.description} | Be
     }
   }
 
+  // Prepend Emergency Warning if LLM responded to an emergency
+  if (isEmergency && generatedAnswer && !generatedAnswer.includes("EMERGENCY")) {
+    const alertPrefix = "🚨 EMERGENCY MEDICAL ALERT: For life-threatening symptoms, dial 108 immediately or reach the nearest emergency hospital. BharatSetu AI does not provide clinical diagnoses or prescriptions.\n\n";
+    generatedAnswer = alertPrefix + generatedAnswer;
+  }
+
   // 5. Construct Service Recommendations & Actions
   const serviceRecommendations = selectedSchemes.map((s) => ({
     service_id: s.id,
@@ -246,10 +281,28 @@ ${selectedSchemes.map((s) => `- ${s.name} (${s.category}): ${s.description} | Be
     official_url: s.official_url
   }));
 
-  const recommendedActions = [
-    { label: "Explore Schemes", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/schemes" } },
-    { label: "Report Civic Problem", action_type: "CREATE_COMPLAINT" as const, payload: { path: "/complaints/new" } }
-  ];
+  let recommendedActions: any[] = [];
+
+  if (isEmergency) {
+    recommendedActions = [
+      { label: "🚨 Dial 108 Ambulance", action_type: "EXTERNAL_URL" as const, payload: { url: "tel:108" } },
+      { label: "🏥 Find Emergency Hospital", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/healthcare/hospitals?emergency=true" } },
+      { label: "📞 Dial 104 Health Line", action_type: "EXTERNAL_URL" as const, payload: { url: "tel:104" } }
+    ];
+  } else if (mode === "healthcare" || category === "Healthcare") {
+    recommendedActions = [
+      { label: "Find Government Hospital", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/healthcare/hospitals" } },
+      { label: "Find Jan Aushadhi Kendra", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/healthcare/janaushadhi" } },
+      { label: "Check Scheme Eligibility", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/healthcare/schemes" } },
+      { label: "Create ABHA Card", action_type: "EXTERNAL_URL" as const, payload: { url: "https://abha.abdm.gov.in/" } },
+      { label: "Report Healthcare Issue", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/healthcare/grievance" } }
+    ];
+  } else {
+    recommendedActions = [
+      { label: "Explore Schemes", action_type: "NAVIGATE_SERVICE" as const, payload: { path: "/schemes" } },
+      { label: "Report Civic Problem", action_type: "CREATE_COMPLAINT" as const, payload: { path: "/complaints/new" } }
+    ];
+  }
 
   const convId = conversationId || `conv-${Date.now().toString(36)}`;
 
@@ -294,6 +347,12 @@ ${selectedSchemes.map((s) => `- ${s.name} (${s.category}): ${s.description} | Be
     recommended_actions: recommendedActions,
     service_recommendations: serviceRecommendations,
     sources: selectedSchemes.map((s) => `${s.name} (${s.official_url})`),
-    disclaimer: "BharatSetu AI is an assistive civic intelligence system. Official eligibility is verified directly on designated Indian government portals."
+    disclaimer: isEmergency
+      ? "EMERGENCY: Immediate in-person medical care or dialing 108 is required. BharatSetu AI does not provide clinical diagnosis or prescriptions."
+      : "BharatSetu AI is an assistive civic intelligence system. Medical inquiries are purely informational and not a substitute for professional clinical advice. Official eligibility is verified directly on designated Indian government portals.",
+    is_emergency: isEmergency,
+    emergency_guidance: isEmergency
+      ? "Immediate Action Required: Dial 108 for Emergency Ambulance or visit the nearest Hospital Casualty."
+      : undefined
   };
 }

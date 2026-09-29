@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 
 // Routes that can be accessed without active WhatsApp OTP authentication
 const PUBLIC_PATHS = new Set([
+  "/",
   "/login",
   "/register",
   "/verify-otp",
@@ -30,23 +31,18 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
 
     // 1. Unauthenticated citizen attempting to access a protected route
     if (!user && !isPublic) {
-      const redirectParam =
-        pathname !== "/" && pathname !== "/home"
-          ? `?redirect=${encodeURIComponent(pathname)}`
-          : "";
-      router.replace(`/login${redirectParam}`);
+      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
 
-    // 2. Authenticated citizen accessing public auth pages or root
+    // 2. Authenticated citizen accessing public auth pages
     if (
       user &&
       (pathname === "/login" ||
         pathname === "/register" ||
-        pathname === "/verify-otp" ||
-        pathname === "/")
+        pathname === "/verify-otp")
     ) {
-      router.replace("/home");
+      router.replace("/dashboard");
       return;
     }
 
