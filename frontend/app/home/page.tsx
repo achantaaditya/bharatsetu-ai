@@ -26,6 +26,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { api } from "@/lib/api";
 import { ImpactMetrics } from "@/types";
+import { MagneticButton } from "@/components/MagneticButton";
 
 export default function AuthenticatedHomePage() {
   const { user } = useAuth();
@@ -92,29 +93,35 @@ export default function AuthenticatedHomePage() {
 
           {/* CTAs */}
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              href="/assistant"
-              className="w-full sm:w-auto px-6 py-3.5 bg-bharat-blue hover:bg-bharat-navy text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-900/20 flex items-center justify-center space-x-2 transition-all group"
-            >
-              <Sparkles className="w-4 h-4 text-amber-400 group-hover:rotate-12 transition-transform" />
-              <span>Ask AI Citizen Assistant</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            <MagneticButton strength={0.16}>
+              <Link
+                href="/assistant"
+                className="btn-premium w-full sm:w-auto px-6 py-3.5 bg-bharat-blue hover:bg-bharat-navy text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-900/20 flex items-center justify-center space-x-2 group"
+              >
+                <Sparkles className="w-4 h-4 text-amber-400 group-hover:rotate-12 transition-transform" />
+                <span>Ask AI Citizen Assistant</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </MagneticButton>
 
-            <Link
-              href="/complaints/new"
-              className="w-full sm:w-auto px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-bold rounded-xl shadow-xs flex items-center justify-center space-x-2 transition-all"
-            >
-              <FileQuestion className="w-4 h-4 text-bharat-saffron" />
-              <span>Report Local Problem</span>
-            </Link>
+            <MagneticButton strength={0.12}>
+              <Link
+                href="/complaints/new"
+                className="btn-premium w-full sm:w-auto px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-bold rounded-xl shadow-xs flex items-center justify-center space-x-2"
+              >
+                <FileQuestion className="w-4 h-4 text-bharat-saffron" />
+                <span>Report Local Problem</span>
+              </Link>
+            </MagneticButton>
 
-            <Link
-              href="/services"
-              className="w-full sm:w-auto px-6 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-all"
-            >
-              <span>Explore 30+ Schemes</span>
-            </Link>
+            <MagneticButton strength={0.1}>
+              <Link
+                href="/services"
+                className="btn-premium w-full sm:w-auto px-6 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center"
+              >
+                <span>Explore 30+ Schemes</span>
+              </Link>
+            </MagneticButton>
           </div>
 
           {/* Trust Disclaimer */}
@@ -142,7 +149,7 @@ export default function AuthenticatedHomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
             {/* Step 1 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300 transition-all">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300">
               <div className="w-12 h-12 rounded-2xl bg-blue-100 text-bharat-blue font-black text-lg flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
                 1
               </div>
@@ -153,7 +160,7 @@ export default function AuthenticatedHomePage() {
             </div>
 
             {/* Step 2 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300 transition-all">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300">
               <div className="w-12 h-12 rounded-2xl bg-amber-100 text-bharat-saffron font-black text-lg flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
                 2
               </div>
@@ -164,7 +171,7 @@ export default function AuthenticatedHomePage() {
             </div>
 
             {/* Step 3 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300 transition-all">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300">
               <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 font-black text-lg flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
                 3
               </div>
@@ -175,7 +182,7 @@ export default function AuthenticatedHomePage() {
             </div>
 
             {/* Step 4 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300 transition-all">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center relative group hover:border-blue-300">
               <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 font-black text-lg flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
                 4
               </div>
@@ -207,7 +214,7 @@ export default function AuthenticatedHomePage() {
             {/* Education */}
             <Link
               href="/education"
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group"
+              className="card-interactive bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 group"
             >
               <div className="w-10 h-10 rounded-xl bg-blue-50 text-bharat-royal flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <GraduationCap className="w-5 h-5" />
@@ -225,7 +232,7 @@ export default function AuthenticatedHomePage() {
             {/* Agriculture */}
             <Link
               href="/agriculture"
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group"
+              className="card-interactive bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 group"
             >
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Sprout className="w-5 h-5" />
@@ -243,7 +250,7 @@ export default function AuthenticatedHomePage() {
             {/* Healthcare */}
             <Link
               href="/healthcare"
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group"
+              className="card-interactive bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 group"
             >
               <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <HeartPulse className="w-5 h-5" />
@@ -261,7 +268,7 @@ export default function AuthenticatedHomePage() {
             {/* Financial Inclusion */}
             <Link
               href="/financial-inclusion"
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group"
+              className="card-interactive bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 group"
             >
               <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Landmark className="w-5 h-5" />
@@ -279,7 +286,7 @@ export default function AuthenticatedHomePage() {
             {/* Sustainability */}
             <Link
               href="/sustainability"
-              className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group"
+              className="card-interactive bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:border-blue-300 group"
             >
               <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Leaf className="w-5 h-5" />
@@ -297,7 +304,7 @@ export default function AuthenticatedHomePage() {
             {/* Innovation Challenge (PS-15) */}
             <Link
               href="/innovation"
-              className="bg-gradient-to-br from-bharat-navy to-bharat-royal text-white rounded-2xl p-6 shadow-sm hover:shadow-md transition-all group"
+              className="card-interactive bg-gradient-to-br from-bharat-navy to-bharat-royal text-white rounded-2xl p-6 shadow-sm hover:shadow-md group"
             >
               <div className="w-10 h-10 rounded-xl bg-white/10 text-bharat-saffron flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Sparkles className="w-5 h-5" />
@@ -331,25 +338,25 @@ export default function AuthenticatedHomePage() {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 text-center">
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200">
               <p className="text-3xl sm:text-4xl font-black text-bharat-navy">
                 {impact ? impact.citizens_served.toLocaleString("en-IN") : "1,24,580"}
               </p>
               <p className="text-xs text-slate-500 font-semibold mt-2">Citizens Assisted</p>
             </div>
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200">
               <p className="text-3xl sm:text-4xl font-black text-bharat-royal">
                 {impact ? (impact.services_discovered || 34).toLocaleString("en-IN") : "34"}
               </p>
               <p className="text-xs text-slate-500 font-semibold mt-2">Schemes Indexed</p>
             </div>
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200">
               <p className="text-3xl sm:text-4xl font-black text-emerald-600">
                 {impact ? impact.issues_resolved.toLocaleString("en-IN") : "8,920"}
               </p>
               <p className="text-xs text-slate-500 font-semibold mt-2">Grievances Resolved</p>
             </div>
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="card-interactive p-6 rounded-2xl bg-slate-50 border border-slate-200">
               <p className="text-3xl sm:text-4xl font-black text-amber-600">
                 {impact?.average_resolution_hours ? `${impact.average_resolution_hours}h` : "42h"}
               </p>

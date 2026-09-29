@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
+import { MagneticButton } from "@/components/MagneticButton";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -77,60 +78,81 @@ export const Navbar: React.FC = () => {
             <nav className="hidden lg:flex items-center space-x-1">
               <Link
                 href="/home"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname === "/home" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname === "/home" ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 Home
+                {pathname === "/home" && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/dashboard"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname === "/dashboard" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname === "/dashboard" ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 {t("nav_dashboard")}
+                {pathname === "/dashboard" && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/assistant"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg flex items-center space-x-1 transition-colors ${
-                  pathname === "/assistant" ? "bg-blue-50 text-bharat-royal font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg flex items-center space-x-1 transition-all duration-200 ${
+                  pathname === "/assistant" ? "bg-blue-50 text-bharat-royal font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                 <span>{t("nav_assistant")}</span>
+                {pathname === "/assistant" && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-royal rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/services"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname.startsWith("/services") ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname.startsWith("/services") ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 {t("nav_services")}
+                {pathname.startsWith("/services") && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/complaints"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname.startsWith("/complaints") ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname.startsWith("/complaints") ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 {t("nav_complaints")}
+                {pathname.startsWith("/complaints") && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/impact"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname === "/impact" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname === "/impact" ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 {t("nav_impact")}
+                {pathname === "/impact" && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
               <Link
                 href="/innovation"
-                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-                  pathname === "/innovation" ? "bg-slate-100 text-bharat-blue font-bold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                className={`relative px-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  pathname === "/innovation" ? "bg-slate-100 text-bharat-blue font-bold shadow-2xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
                 {t("nav_innovation")}
+                {pathname === "/innovation" && (
+                  <span className="absolute bottom-0.5 left-3 right-3 h-0.5 bg-bharat-blue rounded-full transition-all duration-300" />
+                )}
               </Link>
             </nav>
           )}
@@ -203,25 +225,29 @@ export const Navbar: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center space-x-2">
-                <Link
-                  href="/login"
-                  className="text-xs font-semibold px-3 py-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  {t("nav_login")}
-                </Link>
-                <Link
-                  href="/register"
-                  className="text-xs font-semibold px-3.5 py-1.5 bg-bharat-blue hover:bg-bharat-navy text-white rounded-lg transition-colors shadow-xs"
-                >
-                  {t("nav_register")}
-                </Link>
+                <MagneticButton strength={0.18}>
+                  <Link
+                    href="/login"
+                    className="text-xs font-semibold px-3 py-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors inline-block"
+                  >
+                    {t("nav_login")}
+                  </Link>
+                </MagneticButton>
+                <MagneticButton strength={0.22}>
+                  <Link
+                    href="/register"
+                    className="btn-premium text-xs font-semibold px-3.5 py-1.5 bg-bharat-blue hover:bg-bharat-navy text-white rounded-lg transition-colors shadow-xs inline-block"
+                  >
+                    {t("nav_register")}
+                  </Link>
+                </MagneticButton>
               </div>
             )}
 
             {/* Mobile menu toggle (Only shown when user is logged in or for mobile drawer) */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+              className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -231,7 +257,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2 animate-dropdown-enter">
           {user ? (
             <>
               <Link

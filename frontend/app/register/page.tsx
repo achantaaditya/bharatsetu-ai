@@ -13,6 +13,7 @@ import {
   Tag
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { MagneticButton } from "@/components/MagneticButton";
 
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -136,7 +137,7 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] flex items-center justify-center p-4 bg-slate-50 py-12">
-      <div className="max-w-xl w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-9 shadow-xl">
+      <div className="max-w-xl w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-9 shadow-xl stagger-1">
         {/* Brand Header */}
         <div className="text-center mb-7">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-bharat-navy to-bharat-blue text-white flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-900/20">
@@ -157,7 +158,7 @@ export default function RegisterPage() {
         {error && (
           <div
             role="alert"
-            className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2"
+            className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2 animate-error-shake"
           >
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-1 font-medium leading-relaxed">{error}</div>
@@ -287,23 +288,25 @@ export default function RegisterPage() {
 
           {/* Primary Submit Button */}
           <div className="pt-3">
-            <button
-              type="submit"
-              disabled={loading || mobileNumber.length !== 10 || !fullName.trim()}
-              className="w-full py-4 bg-bharat-navy hover:bg-slate-900 disabled:opacity-50 text-white text-xs sm:text-sm font-bold rounded-2xl shadow-md transition-all flex items-center justify-center space-x-2"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin text-bharat-saffron" />
-                  <span>Dispatching WhatsApp OTP...</span>
-                </>
-              ) : (
-                <>
-                  <span>Register with OTP</span>
-                  <ArrowRight className="w-4 h-4 text-bharat-saffron" />
-                </>
-              )}
-            </button>
+            <MagneticButton strength={0.14} className="w-full">
+              <button
+                type="submit"
+                disabled={loading || mobileNumber.length !== 10 || !fullName.trim()}
+                className="btn-premium w-full py-4 bg-bharat-navy hover:bg-slate-900 disabled:opacity-50 text-white text-xs sm:text-sm font-bold rounded-2xl shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-bharat-saffron" />
+                    <span>Dispatching WhatsApp OTP...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Register with OTP</span>
+                    <ArrowRight className="w-4 h-4 text-bharat-saffron" />
+                  </>
+                )}
+              </button>
+            </MagneticButton>
           </div>
         </form>
 

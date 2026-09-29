@@ -17,6 +17,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { MagneticButton } from "@/components/MagneticButton";
 
 function LoginContent() {
   const router = useRouter();
@@ -101,7 +102,7 @@ function LoginContent() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] flex items-center justify-center p-4 bg-slate-50 py-12">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl space-y-6">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl space-y-6 stagger-1">
         {/* Brand Header */}
         <div className="text-center">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#003366] to-blue-700 text-white flex items-center justify-center mx-auto mb-3.5 shadow-lg shadow-blue-900/20">
@@ -127,7 +128,7 @@ function LoginContent() {
         {error && (
           <div
             role="alert"
-            className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2"
+            className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2 animate-error-shake"
           >
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-1 font-medium leading-relaxed">{error}</div>
@@ -140,7 +141,7 @@ function LoginContent() {
             <label htmlFor="mobile" className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
               Mobile Number
             </label>
-            <div className="flex items-center rounded-2xl border-2 border-slate-200 bg-slate-50 focus-within:border-[#003366] focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100 transition-all overflow-hidden">
+            <div className="flex items-center rounded-2xl border-2 border-slate-200 bg-slate-50 focus-within:border-[#003366] focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100 transition-all duration-200 overflow-hidden">
               <span className="px-4 py-3 bg-slate-100 border-r border-slate-200 text-xs font-bold text-slate-700 flex items-center space-x-1.5 shrink-0">
                 <span className="text-base leading-none">🇮🇳</span>
                 <span className="font-mono text-sm">+91</span>
@@ -160,28 +161,30 @@ function LoginContent() {
               />
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5 flex items-center space-x-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>A 6-digit OTP will be dispatched instantly via Wakit WhatsApp</span>
             </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading || mobileNumber.length !== 10}
-            className="w-full py-3.5 bg-[#003366] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-2xl shadow-md transition-all flex items-center justify-center space-x-2 cursor-pointer"
-          >
-            {loading ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Sending WhatsApp OTP...</span>
-              </>
-            ) : (
-              <>
-                <span>Send WhatsApp OTP</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
+          <MagneticButton strength={0.14} className="w-full">
+            <button
+              type="submit"
+              disabled={loading || mobileNumber.length !== 10}
+              className="btn-premium w-full py-3.5 bg-[#003366] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-2xl shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Sending WhatsApp OTP...</span>
+                </>
+              ) : (
+                <>
+                  <span>Send WhatsApp OTP</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </MagneticButton>
         </form>
 
         {/* P8: HACKATHON DEMO / EVALUATION PERSONAS */}
@@ -203,7 +206,7 @@ function LoginContent() {
             <button
               onClick={() => handlePersonaLogin("citizen")}
               disabled={!!personaLoading}
-              className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-left transition-all cursor-pointer disabled:opacity-50"
+              className="card-interactive p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-left cursor-pointer disabled:opacity-50"
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                 <UserCheck className="w-3.5 h-3.5 text-[#003366]" />
@@ -215,7 +218,7 @@ function LoginContent() {
             <button
               onClick={() => handlePersonaLogin("officer")}
               disabled={!!personaLoading}
-              className="p-2.5 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100 hover:border-amber-300 text-left transition-all cursor-pointer disabled:opacity-50"
+              className="card-interactive p-2.5 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100 hover:border-amber-300 text-left cursor-pointer disabled:opacity-50"
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
                 <Briefcase className="w-3.5 h-3.5 text-amber-700" />
@@ -227,7 +230,7 @@ function LoginContent() {
             <button
               onClick={() => handlePersonaLogin("admin")}
               disabled={!!personaLoading}
-              className="p-2.5 rounded-xl border border-purple-200 bg-purple-50/60 hover:bg-purple-100 hover:border-purple-300 text-left transition-all cursor-pointer disabled:opacity-50"
+              className="card-interactive p-2.5 rounded-xl border border-purple-200 bg-purple-50/60 hover:bg-purple-100 hover:border-purple-300 text-left cursor-pointer disabled:opacity-50"
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-purple-900">
                 <Building className="w-3.5 h-3.5 text-purple-700" />

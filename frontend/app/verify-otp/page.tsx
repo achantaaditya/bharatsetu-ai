@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { OtpInput } from "@/components/OtpInput";
+import { MagneticButton } from "@/components/MagneticButton";
 
 function VerifyOtpContent() {
   const router = useRouter();
@@ -173,7 +174,7 @@ function VerifyOtpContent() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] flex items-center justify-center p-4 bg-slate-50 py-10">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl stagger-1">
         {/* Brand Header */}
         <div className="text-center mb-6">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-emerald-900/20">
@@ -200,7 +201,7 @@ function VerifyOtpContent() {
         {error && (
           <div
             role="alert"
-            className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2"
+            className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-start space-x-2 animate-error-shake"
           >
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-1 font-medium leading-relaxed">{error}</div>
@@ -209,7 +210,7 @@ function VerifyOtpContent() {
 
         {/* Success Notice */}
         {successNotice && !error && (
-          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2">
+          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2 animate-success-pop">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="font-semibold">{successNotice}</span>
           </div>
@@ -225,7 +226,7 @@ function VerifyOtpContent() {
               <button
                 type="button"
                 onClick={handleChangeMobile}
-                className="text-[11px] font-bold text-bharat-blue hover:underline flex items-center space-x-1"
+                className="text-[11px] font-bold text-bharat-blue hover:underline flex items-center space-x-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Wrong Number?</span>
@@ -247,23 +248,25 @@ function VerifyOtpContent() {
           </div>
 
           <div className="space-y-3">
-            <button
-              type="submit"
-              disabled={loading || otpValue.length !== 6}
-              className="w-full py-3.5 bg-bharat-blue hover:bg-bharat-navy disabled:opacity-50 text-white text-xs font-bold rounded-2xl shadow-md transition-all flex items-center justify-center space-x-2"
-            >
-              {loading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Verifying with Wakit...</span>
-                </>
-              ) : (
-                <>
-                  <span>Verify & Continue</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <MagneticButton strength={0.14} className="w-full">
+              <button
+                type="submit"
+                disabled={loading || otpValue.length !== 6}
+                className="btn-premium w-full py-3.5 bg-bharat-blue hover:bg-bharat-navy disabled:opacity-50 text-white text-xs font-bold rounded-2xl shadow-md flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Verifying with Wakit...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Verify & Continue</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </MagneticButton>
 
             {/* Resend Cooldown Section */}
             <div className="text-center pt-2">
@@ -277,7 +280,7 @@ function VerifyOtpContent() {
                   type="button"
                   onClick={handleResend}
                   disabled={resending || resendCount >= 3}
-                  className="text-xs font-bold text-bharat-blue hover:underline disabled:opacity-50 inline-flex items-center space-x-1.5"
+                  className="text-xs font-bold text-bharat-blue hover:underline disabled:opacity-50 inline-flex items-center space-x-1.5 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} />
                   <span>{resending ? "Dispatching..." : "Resend OTP on WhatsApp"}</span>

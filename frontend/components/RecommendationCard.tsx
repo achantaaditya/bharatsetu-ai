@@ -11,7 +11,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({ item }) 
   const confidencePercent = Math.round(item.confidence * 100);
 
   return (
-    <div className="bg-gradient-to-br from-blue-50/70 via-white to-slate-50 border border-blue-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+    <div className="card-interactive bg-gradient-to-br from-blue-50/70 via-white to-slate-50 border border-blue-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="inline-flex items-center space-x-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100/70 text-bharat-royal">

@@ -13,7 +13,7 @@ interface ComplaintCardProps {
 
 export const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint, linkPrefix = "/complaints" }) => {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 hover:border-blue-300 transition-all shadow-xs hover:shadow-md p-5 flex flex-col justify-between group">
+    <div className="card-interactive bg-white rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs p-5 flex flex-col justify-between group">
       <div>
         {/* Header Badges */}
         <div className="flex items-center justify-between gap-2 mb-3">

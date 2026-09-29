@@ -92,7 +92,9 @@ export const OtpInput: React.FC<OtpInputProps> = ({
     <div
       role="group"
       aria-label="6-digit verification code"
-      className="flex items-center justify-between gap-2 sm:gap-3"
+      className={`flex items-center justify-between gap-2 sm:gap-3 transition-transform ${
+        hasError ? "animate-error-shake" : ""
+      }`}
     >
       {Array.from({ length: 6 }).map((_, index) => (
         <input
@@ -111,11 +113,11 @@ export const OtpInput: React.FC<OtpInputProps> = ({
           onKeyDown={(e) => handleKeyDown(index, e)}
           onPaste={handlePaste}
           disabled={disabled}
-          className={`w-11 h-14 sm:w-12 sm:h-16 text-center text-xl sm:text-2xl font-black rounded-2xl border-2 transition-all outline-none ${
+          className={`w-11 h-14 sm:w-12 sm:h-16 text-center text-xl sm:text-2xl font-black rounded-2xl border-2 transition-all duration-200 outline-none focus:scale-105 ${
             hasError
               ? "border-red-400 bg-red-50/50 text-red-900 focus:border-red-600 focus:ring-4 focus:ring-red-100"
               : digits[index]
-              ? "border-bharat-blue bg-blue-50/40 text-slate-900 focus:border-bharat-blue focus:ring-4 focus:ring-blue-100"
+              ? "border-bharat-blue bg-blue-50/40 text-slate-900 focus:border-bharat-blue focus:ring-4 focus:ring-blue-100 shadow-xs"
               : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:border-bharat-blue focus:ring-4 focus:ring-blue-100"
           } ${disabled ? "opacity-50 cursor-not-allowed bg-slate-100" : ""}`}
         />

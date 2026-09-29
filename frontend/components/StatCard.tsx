@@ -59,7 +59,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   const displayTrend = trend || change;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-shadow">
+    <div className="card-interactive bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</p>

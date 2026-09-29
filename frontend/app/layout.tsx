@@ -5,6 +5,8 @@ import { AuthProvider } from "@/lib/auth-context";
 import { LanguageProvider } from "@/lib/language-context";
 import { Navbar } from "@/components/Navbar";
 import { AuthGuard } from "@/components/AuthGuard";
+import { CustomCursor } from "@/components/CustomCursor";
+import { PageTransition } from "@/components/PageTransition";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -53,11 +55,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-50 min-h-screen flex flex-col font-sans`}>
+        <CustomCursor />
         <AuthProvider>
           <LanguageProvider>
             <Navbar />
             <AuthGuard>
-              <main className="flex-1">{children}</main>
+              <main className="flex-1 flex flex-col">
+                <PageTransition>{children}</PageTransition>
+              </main>
             </AuthGuard>
             <footer className="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
