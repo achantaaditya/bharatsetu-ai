@@ -190,7 +190,7 @@ export interface Complaint {
   latitude?: number;
   longitude?: number;
   preferred_language?: string;
-  status: "SUBMITTED" | "ACKNOWLEDGED" | "ASSIGNED" | "IN_PROGRESS" | "WAITING_FOR_INFORMATION" | "FIELD_VERIFICATION" | "RESOLVED" | "REJECTED" | "REOPENED" | "CLOSED";
+  status: "SUBMITTED" | "ACKNOWLEDGED" | "ASSIGNED" | "IN_PROGRESS" | "WAITING_FOR_INFORMATION" | "FIELD_VERIFICATION" | "RESOLVED" | "REJECTED" | "REOPENED" | "CLOSED" | "ESCALATED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   priority_score?: number;
   priority_reason?: string;
@@ -251,6 +251,8 @@ export interface AIChatResponse {
     category_name?: string;
     subcategory?: string;
     suggested_priority?: string;
+    priority_score?: number;
+    sla_hours?: number;
   };
   sources: string[];
   disclaimer: string;

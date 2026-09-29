@@ -681,6 +681,36 @@ class ApiClient {
         const msg = (data.message || "").toLowerCase();
         const lang = data.language || "en";
 
+        // P7: Civic Emergency Hazard Detection (e.g. "open manhole near school")
+        if (msg.includes("manhole") || msg.includes("drain") || (msg.includes("school") && msg.includes("open")) || msg.includes("gutter") || msg.includes("hole")) {
+          return {
+            conversation_id: "demo-conv-" + Date.now(),
+            message:
+              lang === "te"
+                ? "నేను మీ పౌర విజ్ఞప్తిని విశ్లేషించాను. పాఠశాల సమీపంలో మూత లేని మ్యాన్‌హోల్ పిల్లలకు తక్షణ, ప్రాణాంతకమైన ప్రమాదం. మన పారదర్శక 4-కారకాల ఇంజిన్ ద్వారా దీనికి 'అత్యవసరం' (CRITICAL, స్కోర్: 92/100) మరియు 24 గంటల మునిసిపల్ SLA కేటాయించబడింది. తక్షణ పరిష్కారం కోసం ఫిర్యాదును సమీక్షించి సమర్పించడానికి క్రింద క్లిక్ చేయండి."
+                : lang === "hi"
+                ? "मैंने आपकी नागरिक शिकायत का विश्लेषण किया है। स्कूल के निकट खुला मैनहोल बच्चों और पैदल यात्रियों के लिए तत्काल जानलेवा खतरा है। हमारे पारदर्शी 4-कारकीय प्राथमिकता इंजन ने इसे 'अति-गंभीर' (CRITICAL, स्कोर: 92/100, 24 घंटे SLA) के रूप में वर्गीकृत किया है। नगर निगम इंजीनियरिंग विंग को सीधे भेजने के लिए नीचे क्लिक करें।"
+                : "I have analyzed your civic report. An open manhole situated near a school constitutes an immediate, life-threatening danger to young children and pedestrians. Using our Explainable 4-Factor Priority Engine, this has been classified as CRITICAL (Score: 92/100, AI Confidence: 94%) with an AI-recommended 24-Hour Municipal SLA. I have pre-structured your grievance report below—click 'Lodge Grievance' to immediately route this to the emergency municipal field team.",
+            intent: "CIVIC_GRIEVANCE_REPORT",
+            category: "Drainage & Municipal Infrastructure",
+            recommended_actions: [
+              { label: "Lodge Critical Grievance (24h SLA)", action_type: "CREATE_COMPLAINT", payload: { path: "/complaints/new?title=Deep+Open+Manhole+Near+Primary+School&category=Drainage&priority=CRITICAL" } },
+              { label: "Call Emergency Dispatch (112)", action_type: "CALL_HELPLINE", payload: { number: "112" } }
+            ],
+            service_recommendations: [],
+            complaint_prompt: {
+              title: "Deep Open Manhole Near Primary School Boundary Wall",
+              description: "Displaced manhole cover creating deep fatal drop hazard within 10 meters of school gate. Immediate barricading and frame replacement required.",
+              category_name: "Drainage & Sewage",
+              suggested_priority: "CRITICAL",
+              priority_score: 92,
+              sla_hours: 24
+            },
+            sources: ["National Municipal Grievance Standards", "GHMC Ward Public Safety Protocol"],
+            disclaimer: "BharatSetu AI triage engine automatically prioritizes life hazards for urgent departmental dispatch."
+          };
+        }
+
         if (msg.includes("farm") || msg.includes("crop") || msg.includes("రైతు") || msg.includes("పంట") || msg.includes("किसान")) {
           return {
             conversation_id: "demo-conv-" + Date.now(),
