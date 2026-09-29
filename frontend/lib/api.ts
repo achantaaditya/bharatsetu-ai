@@ -217,80 +217,18 @@ class ApiClient {
     },
 
     login: async (credentials: any) => {
-      try {
-        return await this.request<any>("/auth/login", {
-          method: "POST",
-          body: JSON.stringify(credentials),
-          timeoutMs: 4000
-        });
-      } catch (err) {
-        // Resilient fallback for demo login
-        const email = credentials.email || "";
-        const role = email.includes("officer") ? "OFFICER" : email.includes("admin") ? "ADMIN" : "CITIZEN";
-        const name = role === "OFFICER" ? "Rajesh Kumar (Nodal Officer)" : role === "ADMIN" ? "Vikram Sethi (Admin)" : "Aditya Rao (Citizen)";
-        return {
-          access_token: "demo-token-" + Date.now(),
-          refresh_token: "demo-refresh-" + Date.now(),
-          token_type: "bearer",
-          user: {
-            id: "usr-" + role.toLowerCase(),
-            email: email || "citizen@bharatsetu.in",
-            full_name: name,
-            role,
-            is_active: true,
-            is_verified: true,
-            created_at: new Date().toISOString(),
-            profile: {
-              id: "prof-" + role.toLowerCase(),
-              user_id: "usr-" + role.toLowerCase(),
-              state: "Telangana",
-              district: "Hyderabad",
-              preferred_language: "en",
-              is_farmer: role === "CITIZEN",
-              is_student: false,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            }
-          }
-        };
-      }
+      return await this.request<any>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify(credentials),
+        timeoutMs: 4000
+      });
     },
     register: async (userData: any) => {
-      try {
-        return await this.request<any>("/auth/register", {
-          method: "POST",
-          body: JSON.stringify(userData),
-          timeoutMs: 4000
-        });
-      } catch (err) {
-        const id = "usr-" + Math.random().toString(36).substring(2, 9);
-        return {
-          access_token: "demo-token-" + Date.now(),
-          refresh_token: "demo-refresh-" + Date.now(),
-          token_type: "bearer",
-          user: {
-            id,
-            email: userData.email,
-            full_name: userData.full_name,
-            phone_number: userData.phone_number,
-            role: "CITIZEN",
-            is_active: true,
-            is_verified: true,
-            created_at: new Date().toISOString(),
-            profile: {
-              id: "prof-" + id,
-              user_id: id,
-              state: userData.state || "Telangana",
-              district: userData.district || "Hyderabad",
-              preferred_language: userData.preferred_language || "en",
-              is_farmer: !!userData.is_farmer,
-              is_student: !!userData.is_student,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            }
-          }
-        };
-      }
+      return await this.request<any>("/auth/register", {
+        method: "POST",
+        body: JSON.stringify(userData),
+        timeoutMs: 4000
+      });
     },
     logout: async () => {
       try {
@@ -1129,6 +1067,29 @@ class ApiClient {
       } catch {
         DEMO_NOTIFICATIONS.forEach((n) => (n.is_read = true));
         return { success: true };
+      }
+    },
+    registerDevice: async (token: string, deviceInfo?: { deviceName?: string; platform?: string; browser?: string }) => {
+      return await this.request<any>("/notifications/register-device", {
+        method: "POST",
+        body: JSON.stringify({ token, ...deviceInfo })
+      });
+    },
+    getPreferences: async () => {
+      return await this.request<any>("/notifications/preferences");
+    },
+    savePreferences: async (prefs: any) => {
+      return await this.request<any>("/notifications/preferences", {
+        method: "POST",
+        body: JSON.stringify(prefs)
+      });
+    },
+    getUnreadCount: async () => {
+      try {
+        const data = await this.request<any>("/notifications/unread-count");
+        return data.count || 0;
+      } catch {
+        return 0;
       }
     }
   };

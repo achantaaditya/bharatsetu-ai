@@ -77,7 +77,23 @@ const translations: Record<SupportedLanguage, Record<string, string>> = {
     ai_prompt_agri: "I am a farmer and my crop is damaged by rainfall",
     ai_prompt_road: "How can I report a damaged road in my locality?",
     ai_prompt_track: "How do I track my active complaint?",
-    ai_disclaimer: "BharatSetu AI provides informational assistance. Verify official eligibility and application requirements through the relevant official authority."
+    ai_disclaimer: "BharatSetu AI provides informational assistance. Verify official eligibility and application requirements through the relevant official authority.",
+    
+    // Notifications
+    notification_enable_title: "Stay Updated",
+    notification_enable_desc: "Get real-time updates about your complaints, applications and important services.",
+    notification_enable_btn: "Enable Notifications",
+    notification_not_now: "Not Now",
+    notification_settings: "Notification Settings",
+    notification_push: "Push Notifications",
+    notification_email: "Email Notifications",
+    notification_sms: "SMS Notifications",
+    notification_complaint_updates: "Complaint Updates",
+    notification_app_updates: "Application Updates",
+    notification_health_updates: "Healthcare Updates",
+    notification_service_alerts: "Service Alerts",
+    notification_saved: "Preferences saved successfully",
+    notification_unavailable: "Push notifications are currently unavailable. Please try again later."
   },
   hi: {
     // Brand & Vision
@@ -145,7 +161,23 @@ const translations: Record<SupportedLanguage, Record<string, string>> = {
     ai_prompt_agri: "मैं एक किसान हूँ और अप्रत्याशित बारिश से मेरी फसल नष्ट हो गई है।",
     ai_prompt_road: "मैं अपने क्षेत्र की टूटी सड़क की शिकायत कैसे दर्ज करूँ?",
     ai_prompt_track: "मैं अपनी सक्रिय शिकायत की प्रगति कैसे देखूँ?",
-    ai_disclaimer: "भारतसेतु AI केवल सूचनात्मक सहायता प्रदान करता है। आधिकारिक पात्रता संबंधित विभाग से सत्यापित करें।"
+    ai_disclaimer: "भारतसेतु AI केवल सूचनात्मक सहायता प्रदान करता है। आधिकारिक पात्रता संबंधित विभाग से सत्यापित करें।",
+    
+    // Notifications
+    notification_enable_title: "अपडेट रहें",
+    notification_enable_desc: "अपनी शिकायतों, आवेदनों और महत्वपूर्ण सेवाओं के बारे में वास्तविक समय अपडेट प्राप्त करें।",
+    notification_enable_btn: "सूचनाएं सक्षम करें",
+    notification_not_now: "अभी नहीं",
+    notification_settings: "सूचना सेटिंग",
+    notification_push: "पुश सूचनाएं",
+    notification_email: "ईमेल सूचनाएं",
+    notification_sms: "एसएमएस सूचनाएं",
+    notification_complaint_updates: "शिकायत अपडेट",
+    notification_app_updates: "आवेदन अपडेट",
+    notification_health_updates: "स्वास्थ्य अपडेट",
+    notification_service_alerts: "सेवा अलर्ट",
+    notification_saved: "प्राथमिकताएं सफलतापूर्वक सहेजी गईं",
+    notification_unavailable: "पुश सूचनाएं वर्तमान में उपलब्ध नहीं हैं। कृपया बाद में पुनः प्रयास करें।"
   },
   te: {
     // Brand & Vision
@@ -213,7 +245,23 @@ const translations: Record<SupportedLanguage, Record<string, string>> = {
     ai_prompt_agri: "నేను రైతును, అకాల వర్షాల వల్ల నా పంట దెబ్బతింది సాయం ఎలా?",
     ai_prompt_road: "మా వీధిలో పాడైన రహదారిని ఎలా ఫిర్యాదు చేయాలి?",
     ai_prompt_track: "నా ఫిర్యాదు పురోగతిని ఎలా ట్రాక్ చేయాలి?",
-    ai_disclaimer: "భారతసేతు AI కేవలం సమాచార సహాయాన్ని మాత్రమే అందిస్తుంది. అర్హతలను అధికారికంగా సరిచూసుకోండి."
+    ai_disclaimer: "భారతసేతు AI కేవలం సమాచార సహాయాన్ని మాత్రమే అందిస్తుంది. అర్హతలను అధికారికంగా సరిచూసుకోండి.",
+    
+    // Notifications
+    notification_enable_title: "అప్డేట్లు పొందండి",
+    notification_enable_desc: "మీ ఫిర్యాదులు, దరఖాస్తులు మరియు ముఖ్యమైన సేవల గురించి నిజ-సమయ నవీకరణలు పొందండి.",
+    notification_enable_btn: "నోటిఫికేషన్లు ఆన్ చేయండి",
+    notification_not_now: "ఇప్పుడు కాదు",
+    notification_settings: "నోటిఫికేషన్ సెట్టింగ్లు",
+    notification_push: "పుష్ నోటిఫికేషన్లు",
+    notification_email: "ఇమెయిల్ నోటిఫికేషన్లు",
+    notification_sms: "SMS నోటిఫికేషన్లు",
+    notification_complaint_updates: "ఫిర్యాదు నవీకరణలు",
+    notification_app_updates: "దరఖాస్తు నవీకరణలు",
+    notification_health_updates: "ఆరోగ్య నవీకరణలు",
+    notification_service_alerts: "సేవా హెచ్చరికలు",
+    notification_saved: "ప్రాధాన్యతలు విజయవంతంగా సేవ్ చేయబడ్డాయి",
+    notification_unavailable: "పుష్ నోటిఫికేషన్లు ప్రస్తుతం అందుబాటులో లేవు. దయచేసి తర్వాత మళ్ళీ ప్రయత్నించండి."
   }
 };
 

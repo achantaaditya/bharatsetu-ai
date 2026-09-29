@@ -31,6 +31,7 @@ export interface ProfileTable {
   full_name: string;
   email: string | null;
   mobile: string;
+  password_hash?: string | null;
   date_of_birth: string | null;
   gender: string | null;
   state: string;
@@ -44,6 +45,10 @@ export interface ProfileTable {
   is_farmer: boolean;
   is_student: boolean;
   profile_photo_url: string | null;
+  email_verified?: boolean;
+  mobile_verified?: boolean;
+  account_status?: string;
+  last_login_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -249,6 +254,33 @@ export interface OtpVerificationTable {
   updated_at: string;
 }
 
+export interface PushSubscriptionTable {
+  id: string;
+  user_id: string;
+  fcm_token: string;
+  device_name: string | null;
+  platform: string | null;
+  browser: string | null;
+  created_at: string;
+  updated_at: string;
+  last_used_at: string | null;
+  is_active: boolean;
+}
+
+export interface NotificationPreferenceTable {
+  id: string;
+  user_id: string;
+  push_enabled: boolean;
+  email_enabled: boolean;
+  sms_enabled: boolean;
+  complaint_updates: boolean;
+  application_updates: boolean;
+  healthcare_updates: boolean;
+  service_alerts: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -336,6 +368,16 @@ export interface Database {
         Row: OtpVerificationTable;
         Insert: Partial<OtpVerificationTable> & Pick<OtpVerificationTable, "mobile" | "otp_hash" | "salt" | "expires_at">;
         Update: Partial<OtpVerificationTable>;
+      };
+      push_subscriptions: {
+        Row: PushSubscriptionTable;
+        Insert: Partial<PushSubscriptionTable> & Pick<PushSubscriptionTable, 'user_id' | 'fcm_token'>;
+        Update: Partial<PushSubscriptionTable>;
+      };
+      notification_preferences: {
+        Row: NotificationPreferenceTable;
+        Insert: Partial<NotificationPreferenceTable> & Pick<NotificationPreferenceTable, 'user_id'>;
+        Update: Partial<NotificationPreferenceTable>;
       };
     };
   };

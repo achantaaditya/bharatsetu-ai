@@ -77,6 +77,30 @@ export const db = {
       return resilientProfiles.getByMobile(mobile);
     },
 
+    getByEmail: async (email: string) => {
+      if (useSupabase()) {
+        try {
+          const res = await supabaseProfiles.getByEmail(email);
+          if (res) return res;
+        } catch (e) {
+          console.warn("[DB] Supabase profiles.getByEmail failed, falling back to resilient DB:", e);
+        }
+      }
+      return resilientProfiles.getByEmail(email);
+    },
+
+    getByEmailOrMobile: async (identifier: string) => {
+      if (useSupabase()) {
+        try {
+          const res = await supabaseProfiles.getByEmailOrMobile(identifier);
+          if (res) return res;
+        } catch (e) {
+          console.warn("[DB] Supabase profiles.getByEmailOrMobile failed, falling back to resilient DB:", e);
+        }
+      }
+      return resilientProfiles.getByEmailOrMobile(identifier);
+    },
+
     createOrUpdateProfile: async (data: any) => {
       if (useSupabase()) {
         try {
@@ -98,6 +122,29 @@ export const db = {
         }
       }
       return resilientProfiles.updateProfileDetails(id, updates);
+    },
+
+    verifyPassword: async (identifier: string, plainText: string) => {
+      if (useSupabase()) {
+        try {
+          const res = await supabaseProfiles.verifyPassword(identifier, plainText);
+          if (res.valid) return res;
+        } catch (e) {
+          console.warn("[DB] Supabase verifyPassword failed, falling back to resilient DB:", e);
+        }
+      }
+      return resilientProfiles.verifyPassword(identifier, plainText);
+    },
+
+    setPassword: async (userIdOrMobile: string, passwordHash: string) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseProfiles.setPassword(userIdOrMobile, passwordHash);
+        } catch (e) {
+          console.warn("[DB] Supabase setPassword failed, falling back to resilient DB:", e);
+        }
+      }
+      return resilientProfiles.setPassword(userIdOrMobile, passwordHash);
     }
   } as IProfilesRepository,
 
@@ -105,8 +152,7 @@ export const db = {
     list: async (filter?: any) => {
       if (useSupabase()) {
         try {
-          const res = await supabaseComplaints.list(filter);
-          if (res && res.length > 0) return res;
+          return await supabaseComplaints.list(filter);
         } catch (e) {
           console.warn("[DB] Supabase complaints.list failed, falling back to resilient DB:", e);
         }

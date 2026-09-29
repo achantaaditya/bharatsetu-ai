@@ -40,8 +40,12 @@ export interface ComplaintFilter {
 export interface IProfilesRepository {
   getById(id: string): Promise<User | null>;
   getByMobile(mobile: string): Promise<User | null>;
-  createOrUpdateProfile(data: Partial<ProfileTable> & { mobile: string; full_name: string }): Promise<User>;
+  getByEmail(email: string): Promise<User | null>;
+  getByEmailOrMobile(identifier: string): Promise<User | null>;
+  createOrUpdateProfile(data: Partial<ProfileTable> & { mobile: string; full_name: string; password_hash?: string }): Promise<User>;
   updateProfileDetails(id: string, updates: Partial<ProfileTable>): Promise<User | null>;
+  verifyPassword(identifier: string, plainText: string): Promise<{ valid: boolean; user?: User }>;
+  setPassword(userIdOrMobile: string, passwordHash: string): Promise<boolean>;
 }
 
 export interface IComplaintsRepository {
@@ -60,9 +64,10 @@ export interface ISchemesRepository {
 }
 
 export interface INotificationsRepository {
-  listForUser(userId: string): Promise<Notification[]>;
+  listForUser(userId: string, unreadOnly?: boolean): Promise<Notification[]>;
   create(userId: string, type: string, title: string, message: string, data?: any): Promise<void>;
   markAsRead(notificationId: string, userId: string): Promise<boolean>;
+  markAllAsRead(userId: string): Promise<boolean>;
 }
 
 export interface IAnalyticsRepository {

@@ -16,9 +16,11 @@ import {
   CreateComplaintInput,
   ComplaintFilter
 } from "./types";
-import { DEMO_SCHEMES, DEMO_COMPLAINTS, DEMO_NOTIFICATIONS, DEMO_IMPACT_METRICS } from "../demo-data";
+import { DEMO_SCHEMES, DEMO_COMPLAINTS, DEMO_IMPACT_METRICS } from "../demo-data";
 import { ComplaintStatus, ProfileTable } from "../supabase/schema";
 import { calculatePriorityScore } from "../priority";
+import bcrypt from "bcryptjs";
+import { normalizeIndianMobile } from "../server/otp-service";
 
 // In-memory memory structures
 const profileStore = new Map<string, User>();
@@ -27,103 +29,58 @@ const complaintStore = new Map<string, Complaint>();
 const schemeBookmarksStore = new Map<string, Set<string>>(); // userId -> Set of schemeIds
 const notificationsStore = new Map<string, Notification[]>(); // userId -> Notification[]
 
-// Seed Initial Personas
+// Initialize resilient cache
 function initSeeds() {
-  if (profileStore.size > 0) return;
-
-  const defaultUsers: User[] = [
-    {
-      id: "usr-citizen",
-      email: "citizen@bharatsetu.in",
-      full_name: "Aditya Rao",
-      phone_number: "+919876543210",
-      phone: "+919876543210",
-      role: "CITIZEN",
-      is_active: true,
-      is_verified: true,
-      created_at: "2026-01-01T00:00:00.000Z",
-      profile: {
-        id: "prof-citizen",
-        user_id: "usr-citizen",
-        state: "Telangana",
-        district: "Hyderabad",
-        pin_code: "500001",
-        address: "Plot 42, Green Park, Jubilee Hills",
-        preferred_language: "te",
-        social_category: "General",
-        is_farmer: true,
-        is_student: false,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z"
-      }
-    },
-    {
-      id: "usr-officer",
-      email: "officer@bharatsetu.in",
-      full_name: "Rajesh Kumar (Nodal Officer)",
-      phone_number: "+919876543211",
-      phone: "+919876543211",
-      role: "OFFICER",
-      is_active: true,
-      is_verified: true,
-      created_at: "2026-01-01T00:00:00.000Z",
-      profile: {
-        id: "prof-officer",
-        user_id: "usr-officer",
-        state: "Telangana",
-        district: "Hyderabad",
-        preferred_language: "en",
-        is_farmer: false,
-        is_student: false,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z"
-      }
-    },
-    {
-      id: "usr-admin",
-      email: "admin@bharatsetu.in",
-      full_name: "Vikram Sethi (Admin)",
-      phone_number: "+919876543212",
-      phone: "+919876543212",
-      role: "ADMIN",
-      is_active: true,
-      is_verified: true,
-      created_at: "2026-01-01T00:00:00.000Z",
-      profile: {
-        id: "prof-admin",
-        user_id: "usr-admin",
-        state: "National",
-        district: "New Delhi",
-        preferred_language: "en",
-        is_farmer: false,
-        is_student: false,
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z"
-      }
-    }
-  ];
-
-  for (const u of defaultUsers) {
-    profileStore.set(u.id, u);
-    if (u.phone_number) profileByMobileStore.set(u.phone_number, u);
-  }
-
-  for (const c of DEMO_COMPLAINTS) {
-    complaintStore.set(c.id, c);
-  }
-
-  notificationsStore.set("usr-citizen", [...DEMO_NOTIFICATIONS]);
+  // Production resilient database - zero fake mock users
 }
 
 initSeeds();
 
 export class ResilientProfilesRepository implements IProfilesRepository {
+  private passwordStore = new Map<string, string>();
+
   async getById(id: string): Promise<User | null> {
     return profileStore.get(id) || null;
   }
 
   async getByMobile(mobile: string): Promise<User | null> {
     return profileByMobileStore.get(mobile) || null;
+  }
+
+  async getByEmail(email: string): Promise<User | null> {
+    const clean = email.toLowerCase().trim();
+    for (const u of Array.from(profileStore.values())) {
+      if (u.email && u.email.toLowerCase().trim() === clean) return u;
+    }
+    return null;
+  }
+
+  async getByEmailOrMobile(identifier: string): Promise<User | null> {
+    const clean = identifier.trim();
+    if (clean.includes("@")) return this.getByEmail(clean);
+    const normalized = normalizeIndianMobile(clean) || clean;
+    const byMob = await this.getByMobile(normalized);
+    if (byMob) return byMob;
+    return this.getByEmail(clean);
+  }
+
+  async verifyPassword(identifier: string, plainText: string): Promise<{ valid: boolean; user?: User }> {
+    const user = await this.getByEmailOrMobile(identifier);
+    if (!user) return { valid: false };
+
+    const hash = this.passwordStore.get(user.id) ||
+      this.passwordStore.get(user.phone_number || "") ||
+      (user.email ? this.passwordStore.get(user.email.toLowerCase().trim()) : null);
+
+    if (!hash) return { valid: false, user };
+
+    const valid = bcrypt.compareSync(plainText, hash);
+    return { valid, user: valid ? user : undefined };
+  }
+
+  async setPassword(userIdOrMobile: string, passwordHash: string): Promise<boolean> {
+    this.passwordStore.set(userIdOrMobile, passwordHash);
+    return true;
   }
 
   async createOrUpdateProfile(data: Partial<ProfileTable> & { mobile: string; full_name: string }): Promise<User> {
@@ -188,7 +145,7 @@ export class ResilientComplaintsRepository implements IComplaintsRepository {
     let list = Array.from(complaintStore.values());
 
     if (filter?.citizen_id) {
-      list = list.filter((c) => c.citizen_id === filter.citizen_id || c.citizen_id === undefined);
+      list = list.filter((c) => c.citizen_id === filter.citizen_id);
     }
     if (filter?.status) {
       list = list.filter((c) => c.status === filter.status);
@@ -363,14 +320,18 @@ export class ResilientSchemesRepository implements ISchemesRepository {
 }
 
 export class ResilientNotificationsRepository implements INotificationsRepository {
-  async listForUser(userId: string): Promise<Notification[]> {
-    return notificationsStore.get(userId) || [...DEMO_NOTIFICATIONS];
+  async listForUser(userId: string, unreadOnly?: boolean): Promise<Notification[]> {
+    let list = notificationsStore.get(userId) || [];
+    if (unreadOnly) {
+      list = list.filter((n) => !n.is_read);
+    }
+    return list;
   }
 
   async create(userId: string, type: string, title: string, message: string, data?: any): Promise<void> {
     const list = notificationsStore.get(userId) || [];
     const notif: Notification = {
-      id: `notif-${Date.now()}`,
+      id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       user_id: userId,
       type: type,
       notification_type: type as any,
@@ -392,11 +353,17 @@ export class ResilientNotificationsRepository implements INotificationsRepositor
     }
     return false;
   }
+
+  async markAllAsRead(userId: string): Promise<boolean> {
+    const list = notificationsStore.get(userId) || [];
+    list.forEach((n) => (n.is_read = true));
+    return true;
+  }
 }
 
 export class ResilientAnalyticsRepository implements IAnalyticsRepository {
   async getCitizenMetrics(userId: string) {
-    const userComplaints = Array.from(complaintStore.values()).filter((c) => c.citizen_id === userId || !c.citizen_id);
+    const userComplaints = Array.from(complaintStore.values()).filter((c) => c.citizen_id === userId);
     const submitted = userComplaints.filter((c) => c.status === "SUBMITTED").length;
     const inProgress = userComplaints.filter((c) => c.status === "IN_PROGRESS" || c.status === "ASSIGNED").length;
     const resolved = userComplaints.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length;
@@ -404,7 +371,7 @@ export class ResilientAnalyticsRepository implements IAnalyticsRepository {
     return {
       total_complaints: userComplaints.length,
       status_distribution: { SUBMITTED: submitted, IN_PROGRESS: inProgress, RESOLVED: resolved },
-      saved_services_count: 4,
+      saved_services_count: 0,
       avg_satisfaction_rating: 4.8
     };
   }

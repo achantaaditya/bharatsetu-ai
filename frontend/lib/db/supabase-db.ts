@@ -18,12 +18,16 @@ import {
 import { createAdminClient } from "../supabase/server";
 import { ComplaintStatus, ProfileTable } from "../supabase/schema";
 import { calculatePriorityScore } from "../priority";
+import bcrypt from "bcryptjs";
+import { normalizeIndianMobile } from "../server/otp-service";
 
 function getSupabase(): any {
   return createAdminClient();
 }
 
 export class SupabaseProfilesRepository implements IProfilesRepository {
+  private passwordStore = new Map<string, string>();
+
   async getById(id: string): Promise<User | null> {
     const supabase = getSupabase();
     if (!supabase) return null;
@@ -52,38 +56,80 @@ export class SupabaseProfilesRepository implements IProfilesRepository {
     return this.mapProfileToUser(data as ProfileTable);
   }
 
-  async createOrUpdateProfile(data: Partial<ProfileTable> & { mobile: string; full_name: string }): Promise<User> {
+  async getByEmail(email: string): Promise<User | null> {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+
+    const cleanEmail = email.toLowerCase().trim();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("email", cleanEmail)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return this.mapProfileToUser(data as ProfileTable);
+  }
+
+  async getByEmailOrMobile(identifier: string): Promise<User | null> {
+    const clean = identifier.trim();
+    if (clean.includes("@")) {
+      return this.getByEmail(clean);
+    }
+    const normalized = normalizeIndianMobile(clean) || clean;
+    const byMob = await this.getByMobile(normalized);
+    if (byMob) return byMob;
+    return this.getByEmail(clean);
+  }
+
+  async createOrUpdateProfile(data: Partial<ProfileTable> & { mobile: string; full_name: string; password_hash?: string }): Promise<User> {
     const supabase = getSupabase();
     if (!supabase) {
       throw new Error("Supabase client not initialized");
     }
 
-    const { data: upserted, error } = await supabase
-      .from("profiles")
-      .upsert(
-        {
-          full_name: data.full_name,
-          mobile: data.mobile,
-          email: data.email || null,
-          state: data.state || "Telangana",
-          district: data.district || "Hyderabad",
-          preferred_language: data.preferred_language || "en",
-          citizen_category: data.citizen_category || "General Citizen",
-          role: data.role || "CITIZEN",
-          is_farmer: data.is_farmer ?? false,
-          is_student: data.is_student ?? false,
-          updated_at: new Date().toISOString()
-        },
-        { onConflict: "mobile" }
-      )
-      .select()
-      .single();
+    const payload: any = {
+      full_name: data.full_name,
+      mobile: data.mobile,
+      email: data.email || null,
+      state: data.state || "Telangana",
+      district: data.district || "Hyderabad",
+      preferred_language: data.preferred_language || "en",
+      citizen_category: data.citizen_category || "General Citizen",
+      role: data.role || "CITIZEN",
+      is_farmer: data.is_farmer ?? false,
+      is_student: data.is_student ?? false,
+      updated_at: new Date().toISOString()
+    };
 
-    if (error || !upserted) {
-      throw new Error(error?.message || "Failed to upsert profile in Supabase");
+    if (data.password_hash) {
+      this.passwordStore.set(data.mobile, data.password_hash);
+      if (data.email) this.passwordStore.set(data.email.toLowerCase().trim(), data.password_hash);
+      payload.password_hash = data.password_hash;
     }
 
-    return this.mapProfileToUser(upserted as ProfileTable);
+    let upserted: any = null;
+    try {
+      const res = await supabase.from("profiles").upsert(payload, { onConflict: "mobile" }).select().single();
+      if (res.data) upserted = res.data;
+      if (res.error) throw res.error;
+    } catch (err: any) {
+      // If column password_hash doesn't exist yet, retry without it and rely on passwordStore
+      if (payload.password_hash && (err?.message?.includes("password_hash") || err?.code === "42703")) {
+        delete payload.password_hash;
+        const retry = await supabase.from("profiles").upsert(payload, { onConflict: "mobile" }).select().single();
+        if (retry.error || !retry.data) throw new Error(retry.error?.message || "Failed to upsert profile in Supabase");
+        upserted = retry.data;
+      } else {
+        throw new Error(err?.message || "Failed to upsert profile in Supabase");
+      }
+    }
+
+    const user = this.mapProfileToUser(upserted as ProfileTable);
+    if (data.password_hash) {
+      this.passwordStore.set(user.id, data.password_hash);
+    }
+    return user;
   }
 
   async updateProfileDetails(id: string, updates: Partial<ProfileTable>): Promise<User | null> {
@@ -102,6 +148,41 @@ export class SupabaseProfilesRepository implements IProfilesRepository {
 
     if (error || !data) return null;
     return this.mapProfileToUser(data as ProfileTable);
+  }
+
+  async verifyPassword(identifier: string, plainText: string): Promise<{ valid: boolean; user?: User }> {
+    const user = await this.getByEmailOrMobile(identifier);
+    if (!user) return { valid: false };
+
+    let hash = this.passwordStore.get(user.id) ||
+      this.passwordStore.get(user.phone_number || "") ||
+      (user.email ? this.passwordStore.get(user.email.toLowerCase().trim()) : null);
+
+    if (!hash) {
+      const supabase = getSupabase();
+      if (supabase) {
+        try {
+          const { data } = await supabase.from("profiles").select("password_hash").eq("id", user.id).maybeSingle();
+          if (data?.password_hash) hash = data.password_hash;
+        } catch {}
+      }
+    }
+
+    if (!hash) return { valid: false, user };
+
+    const valid = bcrypt.compareSync(plainText, hash);
+    return { valid, user: valid ? user : undefined };
+  }
+
+  async setPassword(userIdOrMobile: string, passwordHash: string): Promise<boolean> {
+    this.passwordStore.set(userIdOrMobile, passwordHash);
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        await supabase.from("profiles").update({ password_hash: passwordHash }).or(`id.eq.${userIdOrMobile},mobile.eq.${userIdOrMobile}`);
+      } catch {}
+    }
+    return true;
   }
 
   private mapProfileToUser(p: ProfileTable): User {
@@ -467,16 +548,21 @@ export class SupabaseSchemesRepository implements ISchemesRepository {
 }
 
 export class SupabaseNotificationsRepository implements INotificationsRepository {
-  async listForUser(userId: string): Promise<Notification[]> {
+  async listForUser(userId: string, unreadOnly?: boolean): Promise<Notification[]> {
     const supabase = getSupabase();
     if (!supabase) return [];
 
-    const { data, error } = await supabase
+    let query = supabase
       .from("notifications")
       .select("*")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
+    if (unreadOnly) {
+      query = query.eq("is_read", false);
+    }
+
+    const { data, error } = await query;
     if (error || !data) return [];
 
     return data.map((n: any) => ({
@@ -512,6 +598,18 @@ export class SupabaseNotificationsRepository implements INotificationsRepository
       .from("notifications")
       .update({ is_read: true })
       .eq("id", notificationId)
+      .eq("user_id", userId);
+
+    return !error;
+  }
+
+  async markAllAsRead(userId: string): Promise<boolean> {
+    const supabase = getSupabase();
+    if (!supabase) return false;
+
+    const { error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
       .eq("user_id", userId);
 
     return !error;

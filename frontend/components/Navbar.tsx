@@ -16,6 +16,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { MagneticButton } from "@/components/MagneticButton";
+import { NotificationBell } from "@/components/NotificationBell";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -201,14 +202,7 @@ export const Navbar: React.FC = () => {
 
             {/* Notifications Link (Authenticated only) */}
             {user && (
-              <Link
-                href="/notifications"
-                className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-                title="Notifications"
-              >
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-bharat-saffron rounded-full ring-2 ring-white" />
-              </Link>
+              <NotificationBell />
             )}
 
             {/* User Profile / Auth Actions */}

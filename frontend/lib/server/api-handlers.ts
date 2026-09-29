@@ -315,6 +315,77 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
     });
   }
 
+  // Get Notification Preferences
+  if (endpoint === 'notifications/preferences') {
+    let token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!token) token = req.cookies.get('bharatsetu_token')?.value || '';
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: 'Session expired or invalid' }, { status: 401 });
+    }
+    
+    try {
+      const supabase = createAdminClient();
+      if (supabase) {
+        const { data } = await supabase.from('notification_preferences')
+          .select('*')
+          .eq('user_id', payload.userId)
+          .single();
+        if (data) return NextResponse.json(data);
+      }
+      // Return defaults if no preferences saved yet
+      return NextResponse.json({
+        push_enabled: true,
+        email_enabled: true,
+        sms_enabled: false,
+        complaint_updates: true,
+        application_updates: true,
+        healthcare_updates: true,
+        service_alerts: true
+      });
+    } catch {
+      return NextResponse.json({
+        push_enabled: true,
+        email_enabled: true,
+        sms_enabled: false,
+        complaint_updates: true,
+        application_updates: true,
+        healthcare_updates: true,
+        service_alerts: true
+      });
+    }
+  }
+
+  // Notification Unread Count
+  if (endpoint === 'notifications/unread-count') {
+    let token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!token) token = req.cookies.get('bharatsetu_token')?.value || '';
+    if (!token) {
+      return NextResponse.json({ count: 0 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ count: 0 });
+    }
+    
+    try {
+      const supabase = createAdminClient();
+      if (supabase) {
+        const { count } = await supabase.from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', payload.userId)
+          .eq('is_read', false);
+        return NextResponse.json({ count: count || 0 });
+      }
+      return NextResponse.json({ count: 0 });
+    } catch {
+      return NextResponse.json({ count: 0 });
+    }
+  }
+
   return NextResponse.json({ message: "BharatSetu API route active" });
 }
 
@@ -481,37 +552,15 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
     return response;
   }
 
-  // 2. Auth - Password Login Fallback
-  if (endpoint === "auth/login") {
-    const email = body.email || "citizen@bharatsetu.in";
-    const role = email.includes("officer") ? "OFFICER" : email.includes("admin") ? "ADMIN" : "CITIZEN";
-    const name = role === "OFFICER" ? "Rajesh Kumar (Nodal Officer)" : role === "ADMIN" ? "Vikram Sethi (Admin)" : "Aditya Rao (Citizen)";
-
-    return NextResponse.json({
-      access_token: "jwt-serverless-" + Date.now(),
-      refresh_token: "jwt-refresh-" + Date.now(),
-      token_type: "bearer",
-      user: {
-        id: "usr-" + role.toLowerCase(),
-        email,
-        full_name: name,
-        role,
-        is_active: true,
-        is_verified: true,
-        created_at: new Date().toISOString(),
-        profile: {
-          id: "prof-1",
-          user_id: "usr-" + role.toLowerCase(),
-          state: "Telangana",
-          district: "Hyderabad",
-          preferred_language: "en",
-          is_farmer: role === "CITIZEN",
-          is_student: false,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-      }
-    });
+  // 2. Auth - Direct Login (Strictly requires OTP authentication)
+  if (endpoint === "auth/login" || endpoint === "auth/register") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "OTP verification is mandatory. Please request an OTP via /api/auth/send-otp and verify via /api/auth/verify-otp."
+      },
+      { status: 400 }
+    );
   }
 
   // 3. Profile Update
@@ -643,6 +692,22 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
       attachments: body.attachments
     });
 
+    // Trigger notification for complaint registration
+    try {
+      const { NotificationService } = await import('@/lib/firebase/notification-service');
+      await NotificationService.send({
+        userId: citizenId,
+        eventType: 'COMPLAINT_REGISTERED',
+        channels: ['IN_APP', 'PUSH'],
+        data: {
+          complaintId: newComp.id,
+          ticketNumber: newComp.ticket_number
+        }
+      });
+    } catch (notifErr) {
+      console.warn('[Notification] Failed to send complaint registration notification:', notifErr);
+    }
+
     return NextResponse.json(newComp);
   }
 
@@ -751,6 +816,116 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
     return NextResponse.json(result, { status: result.success ? 200 : 500 });
   }
 
+  // FCM Push Token Registration
+  if (endpoint === 'notifications/register-device') {
+    let token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!token) token = req.cookies.get('bharatsetu_token')?.value || '';
+    if (!token) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: 'Session expired or invalid.' }, { status: 401 });
+    }
+    
+    const fcmToken = body.token;
+    if (!fcmToken || typeof fcmToken !== 'string' || fcmToken.length < 20 || fcmToken.length > 500) {
+      return NextResponse.json({ success: false, error: 'Invalid FCM token.' }, { status: 400 });
+    }
+    
+    try {
+      const supabase = createAdminClient();
+      if (supabase) {
+        // Upsert: if token already exists for this user, just update last_used_at
+        const { error } = await supabase.from('push_subscriptions').upsert({
+          user_id: payload.userId,
+          fcm_token: fcmToken,
+          device_name: body.deviceName || null,
+          platform: body.platform || null,
+          browser: body.browser || null,
+          is_active: true,
+          updated_at: new Date().toISOString(),
+          last_used_at: new Date().toISOString()
+        }, { onConflict: 'user_id,fcm_token' });
+        
+        if (error) {
+          console.warn('[FCM] Failed to store push subscription:', error.message);
+        }
+      }
+      return NextResponse.json({ success: true, message: 'Device registered for push notifications.' });
+    } catch (e: any) {
+      console.error('[FCM] Device registration error:', e);
+      return NextResponse.json({ success: false, error: 'Failed to register device.' }, { status: 500 });
+    }
+  }
+
+  // Notification Preferences
+  if (endpoint === 'notifications/preferences') {
+    let token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!token) token = req.cookies.get('bharatsetu_token')?.value || '';
+    if (!token) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, error: 'Session expired or invalid.' }, { status: 401 });
+    }
+    
+    try {
+      const supabase = createAdminClient();
+      if (supabase) {
+        const { error } = await supabase.from('notification_preferences').upsert({
+          user_id: payload.userId,
+          push_enabled: body.push_enabled ?? true,
+          email_enabled: body.email_enabled ?? true,
+          sms_enabled: body.sms_enabled ?? false,
+          complaint_updates: body.complaint_updates ?? true,
+          application_updates: body.application_updates ?? true,
+          healthcare_updates: body.healthcare_updates ?? true,
+          service_alerts: body.service_alerts ?? true,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+        
+        if (error) {
+          console.warn('[Notifications] Failed to save preferences:', error.message);
+        }
+      }
+      return NextResponse.json({ success: true, message: 'Notification preferences saved.' });
+    } catch (e: any) {
+      return NextResponse.json({ success: false, error: 'Failed to save preferences.' }, { status: 500 });
+    }
+  }
+
+  // Admin: Send Test Notification (ADMIN only)
+  if (endpoint === 'admin/test-notification') {
+    let token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!token) token = req.cookies.get('bharatsetu_token')?.value || '';
+    if (!token) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload || payload.role !== 'ADMIN') {
+      return NextResponse.json({ success: false, error: 'Admin access required.' }, { status: 403 });
+    }
+    
+    const targetUserId = body.userId || payload.userId;
+    try {
+      const { NotificationService } = await import('@/lib/firebase/notification-service');
+      const results = await NotificationService.send({
+        userId: targetUserId,
+        eventType: 'IMPORTANT_SERVICE_ALERT',
+        channels: ['IN_APP', 'PUSH'],
+        data: {
+          customTitle: body.title || 'Test Notification',
+          customBody: body.message || 'This is a production notification test from BharatSetu AI.'
+        }
+      });
+      return NextResponse.json({ success: true, results });
+    } catch (e: any) {
+      return NextResponse.json({ success: false, error: e?.message || 'Failed to send test notification.' }, { status: 500 });
+    }
+  }
+
   return NextResponse.json({ success: true });
 }
 
@@ -773,6 +948,37 @@ export async function handleApiPatch(req: NextRequest, path: string[]) {
       body.remarks || `Status transitioned to ${body.status}`,
       body.officer_id
     );
+
+    // Trigger notification for complaint status change
+    if (updated) {
+      try {
+        const { NotificationService } = await import('@/lib/firebase/notification-service');
+        const eventMap: Record<string, string> = {
+          'ASSIGNED': 'COMPLAINT_ASSIGNED',
+          'IN_PROGRESS': 'COMPLAINT_IN_PROGRESS',
+          'FIELD_VERIFICATION': 'COMPLAINT_IN_PROGRESS',
+          'RESOLVED': 'COMPLAINT_RESOLVED',
+          'CLOSED': 'COMPLAINT_CLOSED',
+          'REJECTED': 'COMPLAINT_CLOSED',
+        };
+        const eventType = eventMap[body.status] || 'COMPLAINT_ACKNOWLEDGED';
+        const complaint = await db.complaints.getByIdOrTicket(complaintId);
+        if (complaint?.citizen_id) {
+          await NotificationService.send({
+            userId: complaint.citizen_id,
+            eventType: eventType as any,
+            channels: ['IN_APP', 'PUSH'],
+            data: {
+              complaintId: complaint.id,
+              ticketNumber: complaint.ticket_number
+            }
+          });
+        }
+      } catch (notifErr) {
+        console.warn('[Notification] Failed to send status change notification:', notifErr);
+      }
+    }
+
     return NextResponse.json(updated);
   }
 

@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { AuthGuard } from "@/components/AuthGuard";
 import { CustomCursor } from "@/components/CustomCursor";
 import { PageTransition } from "@/components/PageTransition";
+import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -63,6 +64,7 @@ export default function RootLayout({
               <main className="flex-1 flex flex-col">
                 <PageTransition>{children}</PageTransition>
               </main>
+              <NotificationPermissionPrompt />
             </AuthGuard>
             <footer className="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
