@@ -13,6 +13,8 @@ export interface OTPRecord {
   verified: boolean;
   createdAt: number; // Unix ms
   lastSentAt: number; // Unix ms
+  provider?: string;
+  providerMessageId?: string;
 }
 
 export interface RateLimitBucket {
@@ -197,6 +199,15 @@ async function fetchActiveOtpRecord(mobile: string): Promise<OTPRecord | null> {
       .maybeSingle();
 
     if (data) {
+      let provider = (data as any).provider;
+      let providerMessageId = (data as any).provider_message_id;
+
+      if (!providerMessageId && typeof data.salt === "string" && data.salt.startsWith("wakit:")) {
+        const parts = data.salt.split(":");
+        provider = "wakit";
+        providerMessageId = parts[1];
+      }
+
       const dbRecord: OTPRecord = {
         id: data.id,
         mobile: data.mobile,
@@ -207,7 +218,9 @@ async function fetchActiveOtpRecord(mobile: string): Promise<OTPRecord | null> {
         maxAttempts: data.max_attempts || MAX_VERIFICATION_ATTEMPTS,
         verified: data.verified || false,
         createdAt: new Date(data.created_at).getTime(),
-        lastSentAt: new Date(data.created_at).getTime()
+        lastSentAt: new Date(data.created_at).getTime(),
+        provider,
+        providerMessageId
       };
       otpStore.set(mobile, dbRecord);
       return dbRecord;
@@ -294,7 +307,7 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
   const audit = getSmsConfigAudit();
 
   console.log(
-    `[Safe Diagnostic Log] SMS_PROVIDER configured: ${audit.SMS_PROVIDER_configured} | SMS_API_KEY configured: ${audit.SMS_API_KEY_configured} | OTP_DEMO_MODE: ${audit.OTP_DEMO_MODE} | environment: production`
+    `[Safe Diagnostic Log] SMS_PROVIDER configured: ${audit.SMS_PROVIDER_configured} | SMS_API_KEY configured: ${audit.SMS_API_KEY_configured} | WAKIT_API_KEY configured: ${audit.WAKIT_API_KEY_configured} | OTP_DEMO_MODE: ${audit.OTP_DEMO_MODE} | environment: production`
   );
 
   // In production, refuse unconfigured SMS
@@ -303,7 +316,45 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
     throw new Error("SMS authentication is not configured on this server. Please contact administrator.");
   }
 
-  // Generate cryptographically secure OTP
+  // Wakit Provider flow (Provider generates & dispatches OTP via WhatsApp)
+  if (smsProvider.name === "wakit") {
+    const sendResult = await smsProvider.sendOtp(mobile);
+    if (!sendResult.success) {
+      console.error(`[SMS Dispatch Error] Provider 'wakit' failed:`, sendResult.error);
+      throw new Error(sendResult.error || "We couldn't send the OTP right now. Please try again later.");
+    }
+
+    const messageId = sendResult.messageId || `wakit-${Date.now()}`;
+    const salt = `wakit:${messageId}:${crypto.randomBytes(8).toString("hex")}`;
+    const otpHash = hashOtp(mobile, messageId, salt);
+
+    const record: OTPRecord = {
+      id: `otp-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`,
+      mobile,
+      otpHash,
+      salt,
+      expiresAt: now + OTP_EXPIRY_MS,
+      attempts: 0,
+      maxAttempts: MAX_VERIFICATION_ATTEMPTS,
+      verified: false,
+      createdAt: now,
+      lastSentAt: now,
+      provider: "wakit",
+      providerMessageId: messageId
+    };
+
+    otpStore.set(mobile, record);
+    await persistOtpToDatabase(record);
+
+    return {
+      success: true,
+      message: "OTP sent successfully",
+      expiresIn: Math.floor(OTP_EXPIRY_MS / 1000), // 300s
+      resendAfter: Math.floor(RESEND_COOLDOWN_MS / 1000) // 60s
+    };
+  }
+
+  // Fallback providers (Fast2SMS / Twilio / MSG91 / Exotel / Mock)
   let otp: string;
   let isDemoActive = false;
 
@@ -330,7 +381,8 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
     maxAttempts: MAX_VERIFICATION_ATTEMPTS,
     verified: false,
     createdAt: now,
-    lastSentAt: now
+    lastSentAt: now,
+    provider: smsProvider.name
   };
 
   otpStore.set(mobile, record);
@@ -341,6 +393,7 @@ export async function sendOtp(mobileRaw: string, clientIp = "127.0.0.1"): Promis
   if (!sendResult.success) {
     console.error(`[SMS Dispatch Error] Provider '${smsProvider.name}' failed:`, sendResult.error);
     if (!isDemoActive) {
+      otpStore.delete(mobile);
       throw new Error(sendResult.error || "We couldn't send the OTP right now. Please try again later.");
     }
   }
@@ -428,23 +481,49 @@ export async function verifyOtp(
     };
   }
 
-  const candidateHash = hashOtp(mobile, candidateClean, record.salt);
-  const isValid = timingSafeEqualHex(candidateHash, record.otpHash);
+  const isWakit = record.provider === "wakit" || Boolean(record.providerMessageId);
 
-  if (!isValid) {
-    if (record.attempts >= record.maxAttempts) {
-      otpStore.delete(mobile);
+  if (isWakit && record.providerMessageId) {
+    const smsProvider = getSmsProvider();
+    if (typeof smsProvider.verifyOtp === "function") {
+      const wakitRes = await smsProvider.verifyOtp(record.providerMessageId, candidateClean);
+      if (!wakitRes.success) {
+        if (record.attempts >= record.maxAttempts) {
+          otpStore.delete(mobile);
+          await updateOtpInDatabase(record.id, { verified: true });
+          return {
+            success: false,
+            errorCode: "TOO_MANY_ATTEMPTS",
+            error: "Too many verification attempts. Please request a new OTP."
+          };
+        }
+        return {
+          success: false,
+          errorCode: (wakitRes.errorCode as any) || "INCORRECT",
+          error: wakitRes.error || "Incorrect OTP. Please try again."
+        };
+      }
+    }
+  } else {
+    const candidateHash = hashOtp(mobile, candidateClean, record.salt);
+    const isValid = timingSafeEqualHex(candidateHash, record.otpHash);
+
+    if (!isValid) {
+      if (record.attempts >= record.maxAttempts) {
+        otpStore.delete(mobile);
+        await updateOtpInDatabase(record.id, { verified: true });
+        return {
+          success: false,
+          errorCode: "TOO_MANY_ATTEMPTS",
+          error: "Too many verification attempts. Please request a new OTP."
+        };
+      }
       return {
         success: false,
-        errorCode: "TOO_MANY_ATTEMPTS",
-        error: "Too many verification attempts. Please request a new OTP."
+        errorCode: "INCORRECT",
+        error: "Incorrect OTP. Please try again."
       };
     }
-    return {
-      success: false,
-      errorCode: "INCORRECT",
-      error: "Incorrect OTP. Please try again."
-    };
   }
 
   // Mark verified and invalidate record

@@ -57,3 +57,5 @@ frontend/.env.local
 *~
 .vercel
 .env*
+!.env.example
+!frontend/.env.example

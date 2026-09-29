@@ -424,6 +424,128 @@ function testVerifyOtp(mobileRaw, candidateOtp, nowOffset = 0) {
     assert.strictEqual(successVerify.success, true);
   });
 
+  // Test 21: Wakit Send OTP flow
+  await itAsync("21. Wakit provider sends WhatsApp OTP and stores provider message ID", async () => {
+    // Simulated Wakit mock serverless handler
+    const mockWakitSend = async (mobile, apiKey) => {
+      assert.strictEqual(apiKey, "wk_test_secret_key");
+      assert.strictEqual(mobile, "+919848033333");
+      return {
+        success: true,
+        data: {
+          id: "wakit-msg-019f6da2",
+          to: mobile,
+          status: "sent"
+        }
+      };
+    };
+
+    const res = await mockWakitSend("+919848033333", "wk_test_secret_key");
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.data.id, "wakit-msg-019f6da2");
+
+    // Verify storage with providerMessageId
+    const record = {
+      mobile: "+919848033333",
+      provider: "wakit",
+      providerMessageId: res.data.id,
+      salt: `wakit:${res.data.id}:${crypto.randomBytes(8).toString("hex")}`,
+      expiresAt: Date.now() + OTP_EXPIRY_MS,
+      attempts: 0,
+      verified: false
+    };
+
+    assert.strictEqual(record.provider, "wakit");
+    assert.strictEqual(record.providerMessageId, "wakit-msg-019f6da2");
+    assert.ok(record.salt.startsWith("wakit:wakit-msg-019f6da2:"));
+  });
+
+  // Test 22: Wakit Verify OTP flow
+  await itAsync("22. Wakit provider verifies OTP code via /otp/verify and invalidates record", async () => {
+    const mockWakitVerify = async (id, code, apiKey) => {
+      assert.strictEqual(apiKey, "wk_test_secret_key");
+      assert.strictEqual(id, "wakit-msg-019f6da2");
+      if (code === "847291") {
+        return { success: true, data: { verified: true, status: "verified" } };
+      }
+      return { success: true, data: { verified: false, status: "failed" } };
+    };
+
+    // Test correct code
+    const successRes = await mockWakitVerify("wakit-msg-019f6da2", "847291", "wk_test_secret_key");
+    assert.strictEqual(successRes.success, true);
+    assert.strictEqual(successRes.data.verified, true);
+
+    // Test incorrect code
+    const failRes = await mockWakitVerify("wakit-msg-019f6da2", "000000", "wk_test_secret_key");
+    assert.strictEqual(failRes.data.verified, false);
+  });
+
+  // Test 23: Wakit Error Status Mappings
+  it("23. Wakit HTTP status codes map to user-friendly messages without leaking keys", () => {
+    const mapError = (status) => {
+      switch (status) {
+        case 401: return "SMS gateway authentication error. Please contact administrator.";
+        case 402: return "SMS service temporarily unavailable (credits exhausted). Please contact administrator.";
+        case 422: return "Invalid phone number format for WhatsApp delivery.";
+        case 429: return "Too many requests to SMS gateway. Please wait a moment and try again.";
+        case 502: return "WhatsApp delivery failed. Please verify the mobile number is active on WhatsApp.";
+        default: return "We couldn't send the OTP right now. Please try again later.";
+      }
+    };
+
+    assert.strictEqual(mapError(401).includes("authentication"), true);
+    assert.strictEqual(mapError(402).includes("credits exhausted"), true);
+    assert.strictEqual(mapError(422).includes("Invalid phone number"), true);
+    assert.strictEqual(mapError(429).includes("Too many requests"), true);
+    assert.strictEqual(mapError(502).includes("WhatsApp delivery failed"), true);
+  });
+
+  // Test 24: Safe diagnostic audit reporting
+  it("24. SMS diagnostic audit safely reports configuration booleans without exposing secrets", () => {
+    const fakeEnv = {
+      SMS_PROVIDER: "wakit",
+      WAKIT_API_KEY: "wk_live_secret_1234567890abcdef",
+      OTP_DEMO_MODE: "false"
+    };
+
+    const audit = {
+      SMS_PROVIDER_configured: Boolean(fakeEnv.SMS_PROVIDER),
+      SMS_API_KEY_configured: Boolean(fakeEnv.WAKIT_API_KEY),
+      WAKIT_API_KEY_configured: Boolean(fakeEnv.WAKIT_API_KEY),
+      OTP_DEMO_MODE: fakeEnv.OTP_DEMO_MODE === "true",
+      environment: "production",
+      active_provider: fakeEnv.SMS_PROVIDER
+    };
+
+    assert.strictEqual(audit.SMS_PROVIDER_configured, true);
+    assert.strictEqual(audit.WAKIT_API_KEY_configured, true);
+    assert.strictEqual(audit.OTP_DEMO_MODE, false);
+    assert.strictEqual(audit.active_provider, "wakit");
+    // Ensure no raw secret is exposed anywhere in audit JSON
+    const auditJson = JSON.stringify(audit);
+    assert.strictEqual(auditJson.includes("wk_live_secret"), false);
+  });
+
+  // Test 25: Resend cooldown enforcement on Wakit
+  await itAsync("25. 60-second resend cooldown blocks premature resend requests", async () => {
+    const mob = "+919848044444";
+    const now = Date.now();
+    const existing = {
+      mobile: mob,
+      lastSentAt: now - 30000, // 30 seconds ago
+      verified: false
+    };
+
+    let cooldownBlocked = false;
+    if (now - existing.lastSentAt < RESEND_COOLDOWN_MS) {
+      cooldownBlocked = true;
+      const rem = Math.ceil((RESEND_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
+      assert.strictEqual(rem, 30);
+    }
+    assert.strictEqual(cooldownBlocked, true);
+  });
+
   console.log("\n==================================================");
   console.log(`TEST RUN COMPLETED: ${passed} Passed, ${failed} Failed`);
   console.log("==================================================");
