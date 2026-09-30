@@ -167,8 +167,8 @@ export function calculatePriorityScore(input: PriorityFactorInput): PriorityScor
     vulnExplanation = "High-density public gathering node: market, transit hub, or community colony (+15)";
     vulnImpact = "High";
   } else if (input.affectedScale === "LOCALITY") {
-    vulnerability = 8;
-    vulnExplanation = "Standard residential locality (+8)";
+    vulnerability = 10;
+    vulnExplanation = "Standard residential locality (+10)";
     vulnImpact = "Medium";
   } else {
     vulnerability = 0;
@@ -236,9 +236,9 @@ export function calculatePriorityScore(input: PriorityFactorInput): PriorityScor
     cat.includes("health") ||
     cat.includes("environment");
 
-  if (input.isPublicHealthRisk || (isHealthCategory && hasAcuteHealthKeywords)) {
+  if (input.isPublicHealthRisk || input.isInfrastructureRisk || (isHealthCategory && hasAcuteHealthKeywords)) {
     publicHealth = 15;
-    healthExplanation = "Acute public health hazard: contaminated water, sewage overflow, or disease breeding vector (+15)";
+    healthExplanation = "Acute public infrastructure or health peril: infrastructure breakdown or disease/contamination vector (+15)";
     healthImpact = "Critical";
   } else if (isHealthCategory || hasAcuteHealthKeywords) {
     publicHealth = 10;

@@ -80,8 +80,8 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
     });
   }
 
-  // 2. Auth / Me
-  if (endpoint === "auth/me") {
+  // 2. Auth / Me & User Profile (GET)
+  if (endpoint === "auth/me" || endpoint === "profile" || endpoint === "users/profile") {
     let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!token) {
       token = req.cookies.get("bharatsetu_token")?.value || "";
@@ -94,33 +94,15 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
       return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
     }
 
-    let user = (await db.profiles.getById(payload.userId)) || getUserById(payload.userId);
+    let user = await db.profiles.getById(payload.userId);
     if (!user && payload.mobile) {
       user = await db.profiles.getByMobile(payload.mobile);
     }
     if (!user) {
-      user = {
-        id: payload.userId,
-        email: payload.email || `${payload.userId}@bharatsetu.in`,
-        full_name: payload.name || "Citizen of Bharat",
-        phone_number: payload.mobile,
-        role: payload.role || "CITIZEN",
-        is_active: true,
-        is_verified: true,
-        created_at: new Date().toISOString(),
-        profile: {
-          id: `prof-${payload.userId}`,
-          user_id: payload.userId,
-          state: "Telangana",
-          district: "Hyderabad",
-          preferred_language: "en",
-          social_category: "General Citizen",
-          is_farmer: false,
-          is_student: false,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-      };
+      return NextResponse.json(
+        { error: "User profile not found in database. Please log in again." },
+        { status: 404 }
+      );
     }
     return NextResponse.json(user);
   }
@@ -231,31 +213,98 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
 
   // 4. Complaints
   if (endpoint === "complaints") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
     const status = req.nextUrl.searchParams.get("status") || undefined;
     const priority = req.nextUrl.searchParams.get("priority") || undefined;
     const category = req.nextUrl.searchParams.get("category_id") || undefined;
     const search = req.nextUrl.searchParams.get("search")?.toLowerCase() || undefined;
-    const citizen_id = req.nextUrl.searchParams.get("citizen_id") || undefined;
+
+    // Strict citizen data isolation: Citizens can ONLY view their own complaints
+    let citizen_id: string | undefined = payload.userId;
+    if (payload.role === "ADMIN" || payload.role === "OFFICER" || payload.role === "SUPER_ADMIN") {
+      citizen_id = req.nextUrl.searchParams.get("citizen_id") || undefined;
+    }
 
     const list = await db.complaints.list({ status, priority, category, search, citizen_id });
     return NextResponse.json(list);
   }
   if (endpoint.startsWith("complaints/")) {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
     const id = path[1];
     const item = await db.complaints.getByIdOrTicket(id);
-    if (item) return NextResponse.json(item);
-    return NextResponse.json({ error: "Complaint not found" }, { status: 404 });
+    if (!item) {
+      return NextResponse.json({ error: "Complaint not found" }, { status: 404 });
+    }
+
+    // Citizen can ONLY view their own complaint
+    if (payload.role === "CITIZEN" && item.citizen_id !== payload.userId) {
+      return NextResponse.json({ error: "Forbidden: You do not have permission to view this grievance." }, { status: 403 });
+    }
+
+    return NextResponse.json(item);
   }
 
-  // 5. Analytics
+  // 5. Analytics & Dashboard Metrics
   if (endpoint === "analytics/impact") {
     const metrics = await db.analytics.getImpactMetrics();
     return NextResponse.json(metrics);
   }
-  if (endpoint === "analytics/citizen") {
-    const userId = req.nextUrl.searchParams.get("user_id") || "usr-citizen";
-    const data = await db.analytics.getCitizenMetrics(userId);
+  if (endpoint === "analytics/citizen" || endpoint === "dashboard/stats") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+    const data = await db.analytics.getCitizenMetrics(payload.userId);
     return NextResponse.json(data);
+  }
+  if (endpoint === "dashboard/recent-grievances") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+    const userComplaints = await db.complaints.list({ citizen_id: payload.userId });
+    return NextResponse.json(userComplaints.slice(0, 5));
+  }
+  if (endpoint === "dashboard/categories") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+    const metrics = await db.analytics.getCitizenMetrics(payload.userId);
+    return NextResponse.json(metrics?.category_distribution || []);
   }
   if (endpoint === "analytics/officer") {
     const data = await db.analytics.getOfficerMetrics();
@@ -268,8 +317,16 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
 
   // 6. Notifications
   if (endpoint === "notifications") {
-    const userId = req.nextUrl.searchParams.get("user_id") || "usr-citizen";
-    const notifs = await db.notifications.listForUser(userId);
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+    const notifs = await db.notifications.listForUser(payload.userId);
     return NextResponse.json(notifs);
   }
 
@@ -387,6 +444,95 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
   }
 
   return NextResponse.json({ message: "BharatSetu API route active" });
+}
+
+async function handleProfileUpdate(req: NextRequest, body: any) {
+  let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+  if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
+  if (!token) {
+    return NextResponse.json({ success: false, error: "Authentication required to update profile." }, { status: 401 });
+  }
+
+  const payload = verifySessionToken(token);
+  if (!payload) {
+    return NextResponse.json({ success: false, error: "Session expired or invalid." }, { status: 401 });
+  }
+
+  // Strict Privilege Escalation Protection:
+  // Reject ANY role modification if requested role differs from payload.role (or if non-admin tries to change role)
+  if (body.role && body.role !== payload.role) {
+    return NextResponse.json(
+      { success: false, error: "Privilege escalation forbidden: Account role cannot be modified." },
+      { status: 403 }
+    );
+  }
+
+  const userId = payload.userId;
+  const permittedUpdates: Record<string, any> = {};
+
+  if (typeof body.full_name === "string" && body.full_name.trim()) {
+    permittedUpdates.full_name = body.full_name.trim();
+  }
+  if (typeof body.email === "string" && body.email.trim()) {
+    permittedUpdates.email = body.email.trim();
+  }
+
+  const state = body.profile?.state ?? body.state;
+  if (typeof state === "string" && state.trim()) {
+    permittedUpdates.state = state.trim();
+  }
+
+  const district = body.profile?.district ?? body.district;
+  if (typeof district === "string" && district.trim()) {
+    permittedUpdates.district = district.trim();
+  }
+
+  const mandal = body.profile?.mandal ?? body.mandal;
+  if (typeof mandal === "string") {
+    permittedUpdates.mandal = mandal.trim();
+  }
+
+  const village = body.profile?.village ?? body.village;
+  if (typeof village === "string") {
+    permittedUpdates.village = village.trim();
+  }
+
+  const pincode = body.profile?.pin_code ?? body.profile?.pincode ?? body.pincode ?? body.pin_code;
+  if (typeof pincode === "string") {
+    permittedUpdates.pincode = pincode.trim();
+  }
+
+  const preferred_language = body.profile?.preferred_language ?? body.preferred_language;
+  if (typeof preferred_language === "string" && preferred_language.trim()) {
+    permittedUpdates.preferred_language = preferred_language.trim();
+  }
+
+  const citizen_category = body.profile?.social_category ?? body.profile?.citizen_category ?? body.citizen_category ?? body.social_category;
+  if (typeof citizen_category === "string" && citizen_category.trim()) {
+    permittedUpdates.citizen_category = citizen_category.trim();
+  }
+
+  const is_farmer = body.profile?.is_farmer ?? body.is_farmer;
+  if (typeof is_farmer === "boolean") {
+    permittedUpdates.is_farmer = is_farmer;
+  }
+
+  const is_student = body.profile?.is_student ?? body.is_student;
+  if (typeof is_student === "boolean") {
+    permittedUpdates.is_student = is_student;
+  }
+
+  const profile_photo_url = body.profile?.profile_photo_url ?? body.profile_photo_url;
+  if (typeof profile_photo_url === "string") {
+    permittedUpdates.profile_photo_url = profile_photo_url.trim();
+  }
+
+  const updated = await db.profiles.updateProfileDetails(userId, permittedUpdates);
+  if (!updated) {
+    return NextResponse.json({ success: false, error: "User profile not found in database." }, { status: 404 });
+  }
+
+  return NextResponse.json({ success: true, user: updated });
 }
 
 export async function handleApiPost(req: NextRequest, path: string[]) {
@@ -564,31 +710,8 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
   }
 
   // 3. Profile Update
-  if (endpoint === "profile/update" || endpoint === "users/profile") {
-    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-    if (!token) token = req.cookies.get("bharatsetu_token")?.value || "";
-    if (!token) {
-      return NextResponse.json({ success: false, error: "Authentication required to update profile." }, { status: 401 });
-    }
-    const payload = verifySessionToken(token);
-    if (!payload) {
-      return NextResponse.json({ success: false, error: "Session expired or invalid." }, { status: 401 });
-    }
-    const userId = payload.userId;
-
-    const updated = await db.profiles.updateProfileDetails(userId, {
-      full_name: body.full_name,
-      email: body.email,
-      state: body.profile?.state,
-      district: body.profile?.district,
-      pincode: body.profile?.pin_code,
-      preferred_language: body.profile?.preferred_language,
-      citizen_category: body.profile?.social_category,
-      is_farmer: body.profile?.is_farmer,
-      is_student: body.profile?.is_student
-    });
-
-    return NextResponse.json({ success: true, user: updated });
+  if (endpoint === "profile/update" || endpoint === "profile" || endpoint === "users/profile") {
+    return handleProfileUpdate(req, body);
   }
 
   // 4. Healthcare Scheme Search (POST)
@@ -939,6 +1062,10 @@ export async function handleApiPatch(req: NextRequest, path: string[]) {
     body = await req.json();
   } catch {}
 
+  if (endpoint === "profile" || endpoint === "users/profile" || endpoint === "profile/update") {
+    return handleProfileUpdate(req, body);
+  }
+
   // Complaint status update
   if (endpoint.startsWith("complaints/") && endpoint.endsWith("/status")) {
     const complaintId = path[1];
@@ -988,6 +1115,16 @@ export async function handleApiPatch(req: NextRequest, path: string[]) {
 export async function handleApiPut(req: NextRequest, path: string[]) {
   const proxied = await proxyToBackend(req, path);
   if (proxied) return proxied;
+
+  const endpoint = path.join("/");
+  let body: any = {};
+  try {
+    body = await req.json();
+  } catch {}
+
+  if (endpoint === "profile" || endpoint === "users/profile" || endpoint === "profile/update") {
+    return handleProfileUpdate(req, body);
+  }
 
   return NextResponse.json({ success: true, updated_at: new Date().toISOString() });
 }

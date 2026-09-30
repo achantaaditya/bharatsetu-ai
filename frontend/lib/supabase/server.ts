@@ -63,8 +63,14 @@ export function createAdminClient() {
     return null;
   }
 
-  const key = supabaseServiceRoleKey || supabaseAnonKey;
-  if (!key) return null;
+  const isValidServiceRole = Boolean(
+    supabaseServiceRoleKey &&
+    supabaseServiceRoleKey !== "[SENSITIVE]" &&
+    supabaseServiceRoleKey.length > 20
+  );
+
+  const key = isValidServiceRole ? supabaseServiceRoleKey : supabaseAnonKey;
+  if (!key || key === "[SENSITIVE]") return null;
 
   return createSupabaseClient<any>(supabaseUrl!, key, {
     auth: {

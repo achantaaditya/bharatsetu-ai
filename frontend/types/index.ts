@@ -40,13 +40,13 @@ export interface User {
 export interface Department {
   id: string;
   name: string;
-  code: string;
+  code?: string;
   description?: string;
   contact_email?: string;
   phone?: string;
-  state: string;
-  is_active: boolean;
-  created_at: string;
+  state?: string;
+  is_active?: boolean;
+  created_at?: string;
 }
 
 export interface ServiceCategory {
@@ -61,7 +61,7 @@ export interface ServiceCategory {
 export interface Service {
   id: string;
   name: string;
-  slug: string;
+  slug?: string;
   category_id: string;
   department_id?: string;
   description: string;

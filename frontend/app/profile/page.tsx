@@ -20,7 +20,7 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, refreshUser, logout } = useAuth();
+  const { user, loading, refreshUser, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
   const [fullName, setFullName] = useState("");
@@ -117,6 +117,36 @@ export default function ProfilePage() {
     "Delhi NCT"
   ];
 
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-20 flex flex-col items-center justify-center text-center">
+        <div className="w-10 h-10 border-4 border-bharat-navy/20 border-t-bharat-navy rounded-full animate-spin mb-4" />
+        <h2 className="text-lg font-semibold text-slate-800">Loading your profile from database...</h2>
+        <p className="text-sm text-slate-500 mt-1">Retrieving verified citizen identity from Supabase.</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-md mx-auto px-4 sm:px-6 py-20 text-center">
+        <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-amber-200">
+          <Lock className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">Authentication Required</h2>
+        <p className="text-sm text-slate-600 mt-2 mb-6">
+          Please sign in to access and manage your verified civic profile and welfare scheme preferences.
+        </p>
+        <button
+          onClick={() => router.push("/login?redirect=/profile")}
+          className="w-full py-2.5 px-4 bg-bharat-navy text-white text-sm font-semibold rounded-xl hover:bg-bharat-navy/90 transition shadow-sm"
+        >
+          Sign In with WhatsApp OTP
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
       {/* Title */}
@@ -203,15 +233,19 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Account Role
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                <span>Account Role</span>
+                <span className="text-[10px] text-slate-400 font-normal lowercase tracking-normal">(assigned: not editable)</span>
               </label>
-              <input
-                type="text"
-                value={user?.role || "CITIZEN"}
-                disabled
-                className="w-full px-3.5 py-2 text-sm bg-slate-100 border border-slate-300 rounded-lg text-slate-500 font-semibold uppercase tracking-wider"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  value={user?.role || "CITIZEN"}
+                  disabled
+                  className="w-full px-3.5 py-2 text-sm bg-slate-100 border border-slate-300 rounded-lg text-slate-500 font-semibold uppercase tracking-wider cursor-not-allowed"
+                />
+                <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
+              </div>
             </div>
           </div>
         </div>

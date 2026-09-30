@@ -237,8 +237,15 @@ class ApiClient {
     },
     getMe: async () => {
       try {
-        return await this.request<User>("/auth/me", { timeoutMs: 3000 });
-      } catch {
+        return await this.request<User>("/auth/me", { timeoutMs: 4000, skipFallback: true });
+      } catch (err: any) {
+        if (err?.status === 401 || err?.status === 404) {
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("bharatsetu_token");
+            localStorage.removeItem("bharatsetu_user");
+          }
+          throw err;
+        }
         const raw = typeof window !== "undefined" ? localStorage.getItem("bharatsetu_user") : null;
         if (raw) return JSON.parse(raw);
         throw new ApiError(401, "No active user session");
@@ -884,22 +891,18 @@ class ApiClient {
       }
     },
     updateProfile: async (data: any): Promise<any> => {
-      try {
-        return await this.request<any>("/users/profile", {
-          method: "PUT",
-          body: JSON.stringify(data),
-          timeoutMs: 3000
-        });
-      } catch {
-        return { success: true, updated_at: new Date().toISOString() };
-      }
+      return await this.request<any>("/users/profile", {
+        method: "PUT",
+        body: JSON.stringify(data),
+        timeoutMs: 5000,
+        skipFallback: true
+      });
     },
     getProfile: async (): Promise<any> => {
-      try {
-        return await this.request<any>("/users/profile", { timeoutMs: 3000 });
-      } catch {
-        return null;
-      }
+      return await this.request<any>("/users/profile", {
+        timeoutMs: 5000,
+        skipFallback: true
+      });
     }
   };
 
@@ -907,27 +910,35 @@ class ApiClient {
   analytics = {
     getCitizen: async (): Promise<CitizenAnalytics> => {
       try {
-        return await this.request<CitizenAnalytics>("/analytics/citizen", { timeoutMs: 3000 });
+        return await this.request<CitizenAnalytics>("/analytics/citizen", { timeoutMs: 4000 });
       } catch {
         const local = getLocalComplaints();
+        const total = local.length;
+        const active = local.filter((c) => c.status === "IN_PROGRESS" || c.status === "FIELD_VERIFICATION" || c.status === "SUBMITTED" || c.status === "ASSIGNED").length;
+        const resolved = local.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length;
+
+        const catMap: Record<string, number> = {};
+        for (const c of local) {
+          const cat = typeof c.category === "string" ? c.category : c.category?.name || "General";
+          catMap[cat] = (catMap[cat] || 0) + 1;
+        }
+        const category_distribution = Object.entries(catMap).map(([category, count]) => ({ category, count }));
+
+        const status_distribution = [
+          { status: "SUBMITTED", count: local.filter((c) => c.status === "SUBMITTED").length },
+          { status: "IN_PROGRESS", count: local.filter((c) => c.status === "IN_PROGRESS" || c.status === "FIELD_VERIFICATION").length },
+          { status: "RESOLVED", count: resolved }
+        ].filter((s) => s.count > 0);
+
         return {
-          total_complaints: local.length,
-          active_complaints: local.filter((c) => c.status === "IN_PROGRESS" || c.status === "FIELD_VERIFICATION" || c.status === "SUBMITTED" || c.status === "ASSIGNED").length,
-          resolved_complaints: local.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length,
-          saved_services: 3,
-          unread_notifications: 2,
-          avg_resolution_days: 2.4,
-          status_distribution: [
-            { status: "SUBMITTED", count: local.filter((c) => c.status === "SUBMITTED").length },
-            { status: "IN_PROGRESS", count: local.filter((c) => c.status === "IN_PROGRESS" || c.status === "FIELD_VERIFICATION").length },
-            { status: "RESOLVED", count: local.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length }
-          ],
-          category_distribution: [
-            { category: "Roads & Infrastructure", count: 4 },
-            { category: "Water Supply", count: 2 },
-            { category: "Electricity", count: 1 },
-            { category: "Sanitation", count: 1 }
-          ],
+          total_complaints: total,
+          active_complaints: active,
+          resolved_complaints: resolved,
+          saved_services: 0,
+          unread_notifications: 0,
+          avg_resolution_days: resolved > 0 ? 2.5 : 0,
+          status_distribution,
+          category_distribution,
           recent_activity: []
         };
       }

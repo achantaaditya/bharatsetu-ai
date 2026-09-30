@@ -169,31 +169,31 @@ export default function CitizenDashboardPage() {
             {/* KPI Stat Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               <StatCard
-                title="My Grievances"
+                title={t("dash_my_grievances")}
                 value={analytics?.total_complaints || 0}
-                subtitle="Total reported tickets"
+                subtitle={t("dash_total_reported")}
                 icon={FileQuestion}
                 color="blue"
               />
               <StatCard
-                title="Active In Progress"
+                title={t("dash_active_progress")}
                 value={analytics?.active_complaints || 0}
-                subtitle="Currently being resolved"
+                subtitle={t("dash_currently_resolving")}
                 icon={Clock}
                 color="amber"
               />
               <StatCard
-                title="Resolved Tickets"
+                title={t("dash_resolved_tickets")}
                 value={analytics?.resolved_complaints || 0}
-                subtitle="Remediation verified"
+                subtitle={t("dash_remediation_verified")}
                 icon={CheckCircle2}
                 color="emerald"
                 trend="Avg 2.4 days SLA"
               />
               <StatCard
-                title="Saved Schemes"
+                title={t("dash_saved_schemes")}
                 value={analytics?.saved_services || 0}
-                subtitle="Bookmarked for reference"
+                subtitle={t("dash_bookmarked_ref")}
                 icon={Bookmark}
                 color="purple"
               />
@@ -203,7 +203,7 @@ export default function CitizenDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
               {/* Status Breakdown Chart */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-                <h3 className="text-sm font-bold text-slate-900 mb-1">Grievance Status Breakdown</h3>
+                <h3 className="text-sm font-bold text-slate-900 mb-1">{t("dash_status_breakdown")}</h3>
                 <p className="text-[11px] text-slate-500 mb-4">Distribution across current resolution stages</p>
                 <div className="h-56">
                   {analytics?.status_distribution && analytics.status_distribution.length > 0 ? (
@@ -240,7 +240,7 @@ export default function CitizenDashboardPage() {
 
               {/* Category Breakdown Chart */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-                <h3 className="text-sm font-bold text-slate-900 mb-1">Top Grievance Categories</h3>
+                <h3 className="text-sm font-bold text-slate-900 mb-1">{t("dash_top_categories")}</h3>
                 <p className="text-[11px] text-slate-500 mb-4">Frequency by municipal service domain</p>
                 <div className="h-56">
                   {analytics?.category_distribution && analytics.category_distribution.length > 0 ? (
@@ -267,7 +267,7 @@ export default function CitizenDashboardPage() {
                 <div>
                   <h3 className="text-base font-bold text-slate-900 flex items-center space-x-1.5">
                     <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span>AI Tailored Scheme Recommendations</span>
+                    <span>{t("dash_ai_recommendations")}</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Matched specifically for your citizen demographic profile in {user?.profile?.state || "Telangana"}
@@ -277,7 +277,7 @@ export default function CitizenDashboardPage() {
                   href="/services"
                   className="text-xs font-bold text-bharat-blue hover:text-bharat-navy flex items-center space-x-0.5"
                 >
-                  <span>View All Services</span>
+                  <span>{t("btn_explore_services")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -293,14 +293,14 @@ export default function CitizenDashboardPage() {
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Recent Reported Grievances</h3>
+                  <h3 className="text-base font-bold text-slate-900">{t("dash_recent_grievances")}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">Live status and SLA tracking</p>
                 </div>
                 <Link
                   href="/complaints"
                   className="text-xs font-bold text-bharat-blue hover:text-bharat-navy flex items-center space-x-0.5"
                 >
-                  <span>View All Grievances</span>
+                  <span>{t("btn_track_complaint")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -313,12 +313,14 @@ export default function CitizenDashboardPage() {
                 </div>
               ) : (
                 <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-                  <p className="text-xs text-slate-500">No grievances logged under your profile yet.</p>
+                  <h4 className="text-sm font-bold text-slate-800">{t("dash_no_grievances_title")}</h4>
+                  <p className="text-xs text-slate-500 mt-1">{t("dash_no_grievances_desc")}</p>
                   <Link
                     href="/complaints/new"
-                    className="mt-3 inline-flex items-center space-x-1 px-3 py-1.5 bg-bharat-blue text-white text-xs font-bold rounded-lg"
+                    className="mt-4 inline-flex items-center space-x-1.5 px-4 py-2 bg-bharat-blue hover:bg-bharat-navy text-white text-xs font-bold rounded-xl shadow-xs transition-all"
                   >
-                    <span>Lodge First Complaint</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t("btn_report_issue")}</span>
                   </Link>
                 </div>
               )}
@@ -335,7 +337,7 @@ export default function CitizenDashboardPage() {
                   className="p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-center transition-all group"
                 >
                   <GraduationCap className="w-5 h-5 text-blue-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-bold text-slate-800 block">Education</span>
+                  <span className="text-xs font-bold text-slate-800 block">{t("nav_education")}</span>
                   <span className="text-[10px] text-slate-500">Scholarships</span>
                 </Link>
 
@@ -344,7 +346,7 @@ export default function CitizenDashboardPage() {
                   className="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-center transition-all group"
                 >
                   <Sprout className="w-5 h-5 text-emerald-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-bold text-slate-800 block">Agriculture</span>
+                  <span className="text-xs font-bold text-slate-800 block">{t("nav_agriculture")}</span>
                   <span className="text-[10px] text-slate-500">PMFBY & Kisan</span>
                 </Link>
 
@@ -353,7 +355,7 @@ export default function CitizenDashboardPage() {
                   className="p-3 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-center transition-all group"
                 >
                   <HeartPulse className="w-5 h-5 text-rose-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-bold text-slate-800 block">Healthcare</span>
+                  <span className="text-xs font-bold text-slate-800 block">{t("nav_healthcare")}</span>
                   <span className="text-[10px] text-slate-500">PM-JAY Cover</span>
                 </Link>
 
@@ -362,7 +364,7 @@ export default function CitizenDashboardPage() {
                   className="p-3 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 text-center transition-all group"
                 >
                   <Landmark className="w-5 h-5 text-amber-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-bold text-slate-800 block">Financial</span>
+                  <span className="text-xs font-bold text-slate-800 block">{t("nav_finance")}</span>
                   <span className="text-[10px] text-slate-500">Loans & Pensions</span>
                 </Link>
 
@@ -371,7 +373,7 @@ export default function CitizenDashboardPage() {
                   className="p-3 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-200 text-center transition-all group"
                 >
                   <Leaf className="w-5 h-5 text-teal-600 mx-auto mb-1 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-bold text-slate-800 block">Sustainability</span>
+                  <span className="text-xs font-bold text-slate-800 block">{t("nav_sustainability")}</span>
                   <span className="text-[10px] text-slate-500">Solar & Waste</span>
                 </Link>
               </div>

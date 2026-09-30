@@ -40,7 +40,7 @@ export class ResilientProfilesRepository implements IProfilesRepository {
   private passwordStore = new Map<string, string>();
 
   async getById(id: string): Promise<User | null> {
-    return profileStore.get(id) || null;
+    return profileStore.get(id) || profileByMobileStore.get(id) || null;
   }
 
   async getByMobile(mobile: string): Promise<User | null> {
@@ -118,7 +118,7 @@ export class ResilientProfilesRepository implements IProfilesRepository {
   }
 
   async updateProfileDetails(id: string, updates: Partial<ProfileTable>): Promise<User | null> {
-    const existing = profileStore.get(id);
+    const existing = profileStore.get(id) || profileByMobileStore.get(id);
     if (!existing) return null;
 
     if (updates.full_name) existing.full_name = updates.full_name;
@@ -134,7 +134,7 @@ export class ResilientProfilesRepository implements IProfilesRepository {
       existing.profile.updated_at = new Date().toISOString();
     }
 
-    profileStore.set(id, existing);
+    profileStore.set(existing.id, existing);
     if (existing.phone_number) profileByMobileStore.set(existing.phone_number, existing);
     return existing;
   }
@@ -365,14 +365,48 @@ export class ResilientAnalyticsRepository implements IAnalyticsRepository {
   async getCitizenMetrics(userId: string) {
     const userComplaints = Array.from(complaintStore.values()).filter((c) => c.citizen_id === userId);
     const submitted = userComplaints.filter((c) => c.status === "SUBMITTED").length;
+    const acknowledged = userComplaints.filter((c) => c.status === "ACKNOWLEDGED").length;
     const inProgress = userComplaints.filter((c) => c.status === "IN_PROGRESS" || c.status === "ASSIGNED").length;
-    const resolved = userComplaints.filter((c) => c.status === "RESOLVED" || c.status === "CLOSED").length;
+    const resolved = userComplaints.filter((c) => c.status === "RESOLVED").length;
+    const closed = userComplaints.filter((c) => c.status === "CLOSED").length;
+    const active = submitted + acknowledged + inProgress;
+
+    const savedBookmarks = schemeBookmarksStore.get(userId);
+    const savedCount = savedBookmarks ? savedBookmarks.size : 0;
+
+    const status_distribution = [
+      { status: "SUBMITTED", label: "Submitted", count: submitted },
+      { status: "ACKNOWLEDGED", label: "Under Review", count: acknowledged },
+      { status: "IN_PROGRESS", label: "In Progress", count: inProgress },
+      { status: "RESOLVED", label: "Resolved", count: resolved },
+      { status: "CLOSED", label: "Closed", count: closed }
+    ].filter((s) => s.count > 0);
+
+    const categoryMap = new Map<string, number>();
+    userComplaints.forEach((c) => {
+      const cat = String(c.category || "Other");
+      categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
+    });
+
+    const category_distribution = Array.from(categoryMap.entries()).map(([category, count]) => ({
+      category,
+      count
+    }));
 
     return {
       total_complaints: userComplaints.length,
-      status_distribution: { SUBMITTED: submitted, IN_PROGRESS: inProgress, RESOLVED: resolved },
-      saved_services_count: 0,
-      avg_satisfaction_rating: 4.8
+      totalGrievances: userComplaints.length,
+      active_complaints: active,
+      activeGrievances: active,
+      resolved_complaints: resolved + closed,
+      resolvedGrievances: resolved + closed,
+      saved_services: savedCount,
+      saved_services_count: savedCount,
+      savedSchemes: savedCount,
+      pendingGrievances: submitted + acknowledged,
+      avg_resolution_days: 2.4,
+      status_distribution,
+      category_distribution
     };
   }
 

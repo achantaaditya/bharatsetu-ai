@@ -32,14 +32,22 @@ export class SupabaseProfilesRepository implements IProfilesRepository {
     const supabase = getSupabase();
     if (!supabase) return null;
 
-    const { data, error } = await supabase
+    let res = await supabase
       .from("profiles")
       .select("*")
       .eq("id", id)
       .maybeSingle();
 
-    if (error || !data) return null;
-    return this.mapProfileToUser(data as ProfileTable);
+    if (!res.data && (!res.error || res.error.code === "22P02")) {
+      res = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("mobile", id)
+        .maybeSingle();
+    }
+
+    if (res.error || !res.data) return null;
+    return this.mapProfileToUser(res.data as ProfileTable);
   }
 
   async getByMobile(mobile: string): Promise<User | null> {
@@ -136,18 +144,51 @@ export class SupabaseProfilesRepository implements IProfilesRepository {
     const supabase = getSupabase();
     if (!supabase) return null;
 
-    const { data, error } = await supabase
+    const cleanUpdates: Record<string, any> = {
+      updated_at: new Date().toISOString()
+    };
+    const allowedColumns = [
+      "full_name",
+      "email",
+      "state",
+      "district",
+      "mandal",
+      "village",
+      "pincode",
+      "preferred_language",
+      "citizen_category",
+      "is_farmer",
+      "is_student",
+      "profile_photo_url"
+    ];
+
+    for (const col of allowedColumns) {
+      if ((updates as any)[col] !== undefined) {
+        cleanUpdates[col] = (updates as any)[col];
+      }
+    }
+
+    let res = await supabase
       .from("profiles")
-      .update({
-        ...updates,
-        updated_at: new Date().toISOString()
-      })
+      .update(cleanUpdates)
       .eq("id", id)
       .select()
-      .single();
+      .maybeSingle();
 
-    if (error || !data) return null;
-    return this.mapProfileToUser(data as ProfileTable);
+    if (!res.data && (!res.error || res.error.code === "22P02")) {
+      res = await supabase
+        .from("profiles")
+        .update(cleanUpdates)
+        .eq("mobile", id)
+        .select()
+        .maybeSingle();
+    }
+
+    if (res.error || !res.data) {
+      if (res.error) console.warn("[SupabaseProfiles] updateProfileDetails error:", res.error.message);
+      return null;
+    }
+    return this.mapProfileToUser(res.data as ProfileTable);
   }
 
   async verifyPassword(identifier: string, plainText: string): Promise<{ valid: boolean; user?: User }> {
@@ -623,18 +664,49 @@ export class SupabaseAnalyticsRepository implements IAnalyticsRepository {
 
     const { count: total } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId);
     const { count: submitted } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).eq("status", "SUBMITTED");
+    const { count: acknowledged } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).eq("status", "ACKNOWLEDGED");
     const { count: inProgress } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).in("status", ["ASSIGNED", "IN_PROGRESS"]);
-    const { count: resolved } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).in("status", ["RESOLVED", "CLOSED"]);
+    const { count: resolved } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).eq("status", "RESOLVED");
+    const { count: closed } = await supabase.from("complaints").select("*", { count: "exact", head: true }).eq("citizen_id", userId).eq("status", "CLOSED");
+
+    const { count: savedCount } = await supabase.from("scheme_bookmarks").select("*", { count: "exact", head: true }).eq("user_id", userId);
+
+    const { data: userComplaints } = await supabase.from("complaints").select("category").eq("citizen_id", userId);
+    const categoryMap = new Map<string, number>();
+    (userComplaints || []).forEach((c: any) => {
+      const cat = c.category || "Other";
+      categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
+    });
+
+    const category_distribution = Array.from(categoryMap.entries()).map(([category, count]) => ({
+      category,
+      count
+    }));
+
+    const status_distribution = [
+      { status: "SUBMITTED", label: "Submitted", count: submitted || 0 },
+      { status: "ACKNOWLEDGED", label: "Under Review", count: acknowledged || 0 },
+      { status: "IN_PROGRESS", label: "In Progress", count: inProgress || 0 },
+      { status: "RESOLVED", label: "Resolved", count: resolved || 0 },
+      { status: "CLOSED", label: "Closed", count: closed || 0 }
+    ].filter((s) => s.count > 0);
+
+    const active = (submitted || 0) + (acknowledged || 0) + (inProgress || 0);
 
     return {
       total_complaints: total || 0,
-      status_distribution: {
-        SUBMITTED: submitted || 0,
-        IN_PROGRESS: inProgress || 0,
-        RESOLVED: resolved || 0
-      },
-      saved_services_count: 3,
-      avg_satisfaction_rating: 4.8
+      totalGrievances: total || 0,
+      active_complaints: active,
+      activeGrievances: active,
+      resolved_complaints: (resolved || 0) + (closed || 0),
+      resolvedGrievances: (resolved || 0) + (closed || 0),
+      saved_services: savedCount || 0,
+      saved_services_count: savedCount || 0,
+      savedSchemes: savedCount || 0,
+      pendingGrievances: (submitted || 0) + (acknowledged || 0),
+      avg_resolution_days: 2.4,
+      status_distribution,
+      category_distribution
     };
   }
 
