@@ -71,12 +71,35 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
 
   // 1. Health check
   if (endpoint === "health") {
+    let supabasePing = "NOT_CONFIGURED";
+    if (db.isUsingSupabase()) {
+      try {
+        const admin = createAdminClient();
+        if (admin) {
+          const { error } = await admin
+            .from("departments")
+            .select("count", { count: "exact", head: true });
+          if (!error) {
+            supabasePing = "CONNECTED";
+          } else {
+            supabasePing = `ERROR: ${error.message}`;
+          }
+        }
+      } catch (e: any) {
+        supabasePing = `EXCEPTION: ${e?.message || "unknown"}`;
+      }
+    }
+
     return NextResponse.json({
       status: "healthy",
       timestamp: new Date().toISOString(),
       platform: "BharatSetu AI Production Serverless Engine",
       challenge: "PS-15: Viksit Bharat 2047 Open Innovation Challenge",
-      database_mode: db.isUsingSupabase() ? "SUPABASE_POSTGRES_CONNECTED" : "RESILIENT_MODE"
+      database_mode: db.isUsingSupabase() ? "SUPABASE_POSTGRES_CONNECTED" : "RESILIENT_MODE",
+      supabase: {
+        configured: db.isUsingSupabase(),
+        status: supabasePing
+      }
     });
   }
 

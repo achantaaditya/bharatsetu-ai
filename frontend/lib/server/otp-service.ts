@@ -46,7 +46,11 @@ const MAX_VERIFICATION_ATTEMPTS = 5;
 const MAX_SENDS_PER_15MIN = 5;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_JWT_SECRET || "bharatsetu_super_secret_jwt_key_2047_viksit_bharat";
+const JWT_SECRET =
+  process.env.JWT_SECRET ||
+  process.env.ai_SUPABASE_JWT_SECRET ||
+  process.env.SUPABASE_JWT_SECRET ||
+  "bharatsetu_super_secret_jwt_key_2047_viksit_bharat";
 
 /**
  * Validates and formats an Indian mobile number.

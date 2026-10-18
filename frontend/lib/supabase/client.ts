@@ -6,10 +6,20 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { Database } from "./schema";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+function getClientConfig() {
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_ai_SUPABASE_URL;
+
+  const supabaseAnonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_ai_SUPABASE_ANON_KEY;
+
+  return { supabaseUrl, supabaseAnonKey };
+}
 
 export function isSupabaseConfigured(): boolean {
+  const { supabaseUrl, supabaseAnonKey } = getClientConfig();
   return Boolean(
     supabaseUrl &&
     supabaseAnonKey &&
@@ -19,6 +29,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function createClient() {
+  const { supabaseUrl, supabaseAnonKey } = getClientConfig();
   if (!isSupabaseConfigured()) {
     return null;
   }
