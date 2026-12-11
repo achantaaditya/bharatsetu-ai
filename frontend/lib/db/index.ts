@@ -13,7 +13,10 @@ import {
   ISchemesRepository,
   INotificationsRepository,
   IAnalyticsRepository,
-  IHealthRepository
+  IHealthRepository,
+  ILoginAuditRepository,
+  RecordLoginInput,
+  CreateSessionInput
 } from "./types";
 import { ResilientHealthRepository, SupabaseHealthRepository } from "./health-repository";
 import {
@@ -21,14 +24,16 @@ import {
   SupabaseComplaintsRepository,
   SupabaseSchemesRepository,
   SupabaseNotificationsRepository,
-  SupabaseAnalyticsRepository
+  SupabaseAnalyticsRepository,
+  SupabaseLoginRepository
 } from "./supabase-db";
 import {
   ResilientProfilesRepository,
   ResilientComplaintsRepository,
   ResilientSchemesRepository,
   ResilientNotificationsRepository,
-  ResilientAnalyticsRepository
+  ResilientAnalyticsRepository,
+  ResilientLoginRepository
 } from "./resilient-db";
 
 const resilientProfiles = new ResilientProfilesRepository();
@@ -37,6 +42,7 @@ const resilientSchemes = new ResilientSchemesRepository();
 const resilientNotifications = new ResilientNotificationsRepository();
 const resilientAnalytics = new ResilientAnalyticsRepository();
 const resilientHealth = new ResilientHealthRepository();
+const resilientLogin = new ResilientLoginRepository();
 
 const supabaseProfiles = new SupabaseProfilesRepository();
 const supabaseComplaints = new SupabaseComplaintsRepository();
@@ -44,6 +50,7 @@ const supabaseSchemes = new SupabaseSchemesRepository();
 const supabaseNotifications = new SupabaseNotificationsRepository();
 const supabaseAnalytics = new SupabaseAnalyticsRepository();
 const supabaseHealth = new SupabaseHealthRepository();
+const supabaseLogin = new SupabaseLoginRepository();
 
 function useSupabase(): boolean {
   return isServerSupabaseConfigured();
@@ -385,5 +392,80 @@ export const db = {
       }
       return resilientHealth.createGrievance(input);
     }
-  } as IHealthRepository
+  } as IHealthRepository,
+
+  logins: {
+    recordLogin: async (input: RecordLoginInput) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseLogin.recordLogin(input);
+        } catch (e) {
+          console.warn("[DB] Supabase logins.recordLogin fallback:", e);
+        }
+      }
+      return resilientLogin.recordLogin(input);
+    },
+    listLoginHistory: async (userIdOrMobile: string, limit?: number) => {
+      if (useSupabase()) {
+        try {
+          const res = await supabaseLogin.listLoginHistory(userIdOrMobile, limit);
+          if (res && res.length > 0) return res;
+        } catch (e) {
+          console.warn("[DB] Supabase logins.listLoginHistory fallback:", e);
+        }
+      }
+      return resilientLogin.listLoginHistory(userIdOrMobile, limit);
+    },
+    createSession: async (input: CreateSessionInput) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseLogin.createSession(input);
+        } catch (e) {
+          console.warn("[DB] Supabase logins.createSession fallback:", e);
+        }
+      }
+      return resilientLogin.createSession(input);
+    },
+    getActiveSessions: async (userId: string) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseLogin.getActiveSessions(userId);
+        } catch (e) {
+          console.warn("[DB] Supabase logins.getActiveSessions fallback:", e);
+        }
+      }
+      return resilientLogin.getActiveSessions(userId);
+    },
+    revokeSession: async (sessionIdOrTokenHash: string) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseLogin.revokeSession(sessionIdOrTokenHash);
+        } catch (e) {
+          console.warn("[DB] Supabase logins.revokeSession fallback:", e);
+        }
+      }
+      return resilientLogin.revokeSession(sessionIdOrTokenHash);
+    },
+    revokeAllUserSessions: async (userId: string) => {
+      if (useSupabase()) {
+        try {
+          return await supabaseLogin.revokeAllUserSessions(userId);
+        } catch (e) {
+          console.warn("[DB] Supabase logins.revokeAllUserSessions fallback:", e);
+        }
+      }
+      return resilientLogin.revokeAllUserSessions(userId);
+    },
+    updateProfileLastLogin: async (userId: string, ip?: string) => {
+      if (useSupabase()) {
+        try {
+          await supabaseLogin.updateProfileLastLogin(userId, ip);
+          return;
+        } catch (e) {
+          console.warn("[DB] Supabase logins.updateProfileLastLogin fallback:", e);
+        }
+      }
+      return resilientLogin.updateProfileLastLogin(userId, ip);
+    }
+  } as ILoginAuditRepository
 };

@@ -221,3 +221,63 @@ export interface IHealthRepository {
   }): Promise<HealthGrievance>;
 }
 
+export interface UserLogin {
+  id: string;
+  user_id: string | null;
+  mobile: string;
+  login_method: "OTP_WHATSAPP" | "OTP_SMS" | "PASSWORD" | "SESSION_REFRESH";
+  status: "SUCCESS" | "FAILED";
+  failure_reason?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  device_type?: string | null;
+  metadata?: Record<string, any>;
+  created_at: string;
+}
+
+export interface ActiveSession {
+  id: string;
+  user_id: string;
+  session_token_hash: string;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  device_type?: string | null;
+  is_active: boolean;
+  last_active_at: string;
+  expires_at: string;
+  revoked_at?: string | null;
+  created_at: string;
+}
+
+export interface RecordLoginInput {
+  user_id?: string | null;
+  mobile: string;
+  login_method?: "OTP_WHATSAPP" | "OTP_SMS" | "PASSWORD" | "SESSION_REFRESH";
+  status: "SUCCESS" | "FAILED";
+  failure_reason?: string;
+  ip_address?: string;
+  user_agent?: string;
+  device_type?: string;
+  metadata?: Record<string, any>;
+}
+
+export interface CreateSessionInput {
+  user_id: string;
+  session_token_hash: string;
+  ip_address?: string;
+  user_agent?: string;
+  device_type?: string;
+  expires_in_seconds?: number;
+}
+
+export interface ILoginAuditRepository {
+  recordLogin(input: RecordLoginInput): Promise<UserLogin>;
+  listLoginHistory(userIdOrMobile: string, limit?: number): Promise<UserLogin[]>;
+  createSession(input: CreateSessionInput): Promise<ActiveSession>;
+  getActiveSessions(userId: string): Promise<ActiveSession[]>;
+  revokeSession(sessionIdOrTokenHash: string): Promise<boolean>;
+  revokeAllUserSessions(userId: string): Promise<boolean>;
+  updateProfileLastLogin(userId: string, ip?: string): Promise<void>;
+}
+
+

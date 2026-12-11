@@ -14,7 +14,12 @@ import {
   INotificationsRepository,
   IAnalyticsRepository,
   CreateComplaintInput,
-  ComplaintFilter
+  ComplaintFilter,
+  UserLogin,
+  ActiveSession,
+  RecordLoginInput,
+  CreateSessionInput,
+  ILoginAuditRepository
 } from "./types";
 import { DEMO_SCHEMES, DEMO_COMPLAINTS, DEMO_IMPACT_METRICS } from "../demo-data";
 import { ComplaintStatus, ProfileTable } from "../supabase/schema";
@@ -28,6 +33,8 @@ const profileByMobileStore = new Map<string, User>();
 const complaintStore = new Map<string, Complaint>();
 const schemeBookmarksStore = new Map<string, Set<string>>(); // userId -> Set of schemeIds
 const notificationsStore = new Map<string, Notification[]>(); // userId -> Notification[]
+const loginStore: UserLogin[] = [];
+const sessionStore = new Map<string, ActiveSession>(); // token_hash -> ActiveSession
 
 // Initialize resilient cache
 function initSeeds() {
@@ -448,3 +455,103 @@ export class ResilientAnalyticsRepository implements IAnalyticsRepository {
     return DEMO_IMPACT_METRICS;
   }
 }
+
+export class ResilientLoginRepository implements ILoginAuditRepository {
+  async recordLogin(input: RecordLoginInput): Promise<UserLogin> {
+    const record: UserLogin = {
+      id: "log-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+      user_id: input.user_id || null,
+      mobile: input.mobile,
+      login_method: input.login_method || "OTP_WHATSAPP",
+      status: input.status,
+      failure_reason: input.failure_reason || null,
+      ip_address: input.ip_address || "127.0.0.1",
+      user_agent: input.user_agent || "Browser",
+      device_type: input.device_type || "Web",
+      metadata: input.metadata,
+      created_at: new Date().toISOString()
+    };
+    loginStore.unshift(record);
+    if (loginStore.length > 500) loginStore.pop();
+    return record;
+  }
+
+  async listLoginHistory(userIdOrMobile: string, limit = 20): Promise<UserLogin[]> {
+    return loginStore
+      .filter((l) => l.user_id === userIdOrMobile || l.mobile === userIdOrMobile)
+      .slice(0, limit);
+  }
+
+  async createSession(input: CreateSessionInput): Promise<ActiveSession> {
+    const expiresInSec = input.expires_in_seconds || 86400;
+    const expiresAt = new Date(Date.now() + expiresInSec * 1000).toISOString();
+    const session: ActiveSession = {
+      id: "sess-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+      user_id: input.user_id,
+      session_token_hash: input.session_token_hash,
+      ip_address: input.ip_address || "127.0.0.1",
+      user_agent: input.user_agent || "Browser",
+      device_type: input.device_type || "Web",
+      is_active: true,
+      last_active_at: new Date().toISOString(),
+      expires_at: expiresAt,
+      created_at: new Date().toISOString()
+    };
+    sessionStore.set(input.session_token_hash, session);
+    return session;
+  }
+
+  async getActiveSessions(userId: string): Promise<ActiveSession[]> {
+    const now = new Date();
+    return Array.from(sessionStore.values()).filter(
+      (s) => s.user_id === userId && s.is_active && new Date(s.expires_at) > now
+    );
+  }
+
+  async revokeSession(sessionIdOrTokenHash: string): Promise<boolean> {
+    const entries = Array.from(sessionStore.entries());
+    for (const [hash, sess] of entries) {
+      if (sess.id === sessionIdOrTokenHash || hash === sessionIdOrTokenHash) {
+        sess.is_active = false;
+        sess.revoked_at = new Date().toISOString();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async revokeAllUserSessions(userId: string): Promise<boolean> {
+    let modified = false;
+    const sessions = Array.from(sessionStore.values());
+    for (const sess of sessions) {
+      if (sess.user_id === userId && sess.is_active) {
+        sess.is_active = false;
+        sess.revoked_at = new Date().toISOString();
+        modified = true;
+      }
+    }
+    return modified;
+  }
+
+  async updateProfileLastLogin(userId: string, ip?: string): Promise<void> {
+    const user = profileStore.get(userId);
+    if (user) {
+      if (!user.profile) {
+        user.profile = {
+          id: user.id,
+          user_id: user.id,
+          state: "Telangana",
+          district: "Hyderabad",
+          preferred_language: "en",
+          is_farmer: false,
+          is_student: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+      }
+      user.profile.last_login_at = new Date().toISOString();
+      if (ip) user.profile.last_login_ip = ip;
+    }
+  }
+}
+

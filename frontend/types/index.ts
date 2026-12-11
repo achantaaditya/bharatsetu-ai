@@ -20,6 +20,8 @@ export interface Profile {
   is_differently_abled?: boolean;
   has_disability?: boolean;
   interests?: string;
+  last_login_at?: string;
+  last_login_ip?: string;
   created_at: string;
   updated_at: string;
 }

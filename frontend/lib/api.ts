@@ -250,6 +250,38 @@ class ApiClient {
         if (raw) return JSON.parse(raw);
         throw new ApiError(401, "No active user session");
       }
+    },
+    getLoginHistory: async (limit = 20) => {
+      try {
+        return await this.request<{ success: boolean; logins: any[] }>(`/auth/login-history?limit=${limit}`, {
+          timeoutMs: 4000
+        });
+      } catch {
+        return { success: true, logins: [] };
+      }
+    },
+    getSessions: async () => {
+      try {
+        return await this.request<{ success: boolean; sessions: any[] }>("/auth/sessions", {
+          timeoutMs: 4000
+        });
+      } catch {
+        return { success: true, sessions: [] };
+      }
+    },
+    revokeSession: async (sessionId: string) => {
+      return await this.request<{ success: boolean; message: string }>("/auth/revoke-session", {
+        method: "POST",
+        body: JSON.stringify({ sessionId }),
+        timeoutMs: 4000
+      });
+    },
+    revokeAllSessions: async () => {
+      return await this.request<{ success: boolean; message: string }>("/auth/revoke-all-sessions", {
+        method: "POST",
+        body: JSON.stringify({}),
+        timeoutMs: 4000
+      });
     }
   };
 

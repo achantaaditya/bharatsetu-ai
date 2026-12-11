@@ -13,10 +13,15 @@ import {
   INotificationsRepository,
   IAnalyticsRepository,
   CreateComplaintInput,
-  ComplaintFilter
+  ComplaintFilter,
+  UserLogin,
+  ActiveSession,
+  RecordLoginInput,
+  CreateSessionInput,
+  ILoginAuditRepository
 } from "./types";
 import { createAdminClient } from "../supabase/server";
-import { ComplaintStatus, ProfileTable } from "../supabase/schema";
+import { ComplaintStatus, ProfileTable, UserLoginTable, ActiveSessionTable } from "../supabase/schema";
 import { calculatePriorityScore } from "../priority";
 import bcrypt from "bcryptjs";
 import { normalizeIndianMobile } from "../server/otp-service";
@@ -770,3 +775,216 @@ export class SupabaseAnalyticsRepository implements IAnalyticsRepository {
     };
   }
 }
+
+export class SupabaseLoginRepository implements ILoginAuditRepository {
+  async recordLogin(input: RecordLoginInput): Promise<UserLogin> {
+    const supabase = getSupabase();
+    const loginRecord: Partial<UserLoginTable> = {
+      user_id: input.user_id || null,
+      mobile: input.mobile,
+      login_method: input.login_method || "OTP_WHATSAPP",
+      status: input.status,
+      failure_reason: input.failure_reason || null,
+      ip_address: input.ip_address || null,
+      user_agent: input.user_agent || null,
+      device_type: input.device_type || null,
+      metadata: input.metadata || {}
+    };
+
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("user_logins")
+          .insert(loginRecord)
+          .select("*")
+          .single();
+
+        if (!error && data) {
+          return data as UserLogin;
+        }
+        if (error) {
+          console.warn("[SupabaseLoginRepository] recordLogin error:", error.message);
+        }
+      } catch (err: any) {
+        console.warn("[SupabaseLoginRepository] recordLogin exception:", err.message);
+      }
+    }
+
+    return {
+      id: "log-" + Date.now(),
+      user_id: input.user_id || null,
+      mobile: input.mobile,
+      login_method: input.login_method || "OTP_WHATSAPP",
+      status: input.status,
+      failure_reason: input.failure_reason || null,
+      ip_address: input.ip_address || null,
+      user_agent: input.user_agent || null,
+      device_type: input.device_type || null,
+      metadata: input.metadata,
+      created_at: new Date().toISOString()
+    };
+  }
+
+  async listLoginHistory(userIdOrMobile: string, limit = 20): Promise<UserLogin[]> {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+
+    try {
+      let query = supabase
+        .from("user_logins")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+
+      if (userIdOrMobile.includes("-") && userIdOrMobile.length > 20) {
+        query = query.or(`user_id.eq.${userIdOrMobile},mobile.eq.${userIdOrMobile}`);
+      } else {
+        query = query.eq("mobile", userIdOrMobile);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        console.warn("[SupabaseLoginRepository] listLoginHistory error:", error.message);
+        return [];
+      }
+      return (data || []) as UserLogin[];
+    } catch (err: any) {
+      console.warn("[SupabaseLoginRepository] listLoginHistory exception:", err.message);
+      return [];
+    }
+  }
+
+  async createSession(input: CreateSessionInput): Promise<ActiveSession> {
+    const supabase = getSupabase();
+    const expiresInSec = input.expires_in_seconds || 86400;
+    const expiresAt = new Date(Date.now() + expiresInSec * 1000).toISOString();
+
+    const sessionData: Partial<ActiveSessionTable> = {
+      user_id: input.user_id,
+      session_token_hash: input.session_token_hash,
+      ip_address: input.ip_address || null,
+      user_agent: input.user_agent || null,
+      device_type: input.device_type || null,
+      is_active: true,
+      expires_at: expiresAt
+    };
+
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("active_sessions")
+          .upsert(sessionData, { onConflict: "session_token_hash" })
+          .select("*")
+          .single();
+
+        if (!error && data) {
+          return data as ActiveSession;
+        }
+        if (error) {
+          console.warn("[SupabaseLoginRepository] createSession error:", error.message);
+        }
+      } catch (err: any) {
+        console.warn("[SupabaseLoginRepository] createSession exception:", err.message);
+      }
+    }
+
+    return {
+      id: "sess-" + Date.now(),
+      user_id: input.user_id,
+      session_token_hash: input.session_token_hash,
+      ip_address: input.ip_address || null,
+      user_agent: input.user_agent || null,
+      device_type: input.device_type || null,
+      is_active: true,
+      last_active_at: new Date().toISOString(),
+      expires_at: expiresAt,
+      created_at: new Date().toISOString()
+    };
+  }
+
+  async getActiveSessions(userId: string): Promise<ActiveSession[]> {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+
+    try {
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from("active_sessions")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("is_active", true)
+        .gt("expires_at", nowIso)
+        .order("last_active_at", { ascending: false });
+
+      if (error) {
+        console.warn("[SupabaseLoginRepository] getActiveSessions error:", error.message);
+        return [];
+      }
+      return (data || []) as ActiveSession[];
+    } catch (err: any) {
+      console.warn("[SupabaseLoginRepository] getActiveSessions exception:", err.message);
+      return [];
+    }
+  }
+
+  async revokeSession(sessionIdOrTokenHash: string): Promise<boolean> {
+    const supabase = getSupabase();
+    if (!supabase) return false;
+
+    try {
+      const nowIso = new Date().toISOString();
+      let query = supabase
+        .from("active_sessions")
+        .update({ is_active: false, revoked_at: nowIso });
+
+      if (sessionIdOrTokenHash.includes("-") && sessionIdOrTokenHash.length === 36) {
+        query = query.eq("id", sessionIdOrTokenHash);
+      } else {
+        query = query.eq("session_token_hash", sessionIdOrTokenHash);
+      }
+
+      const { error } = await query;
+      return !error;
+    } catch (err: any) {
+      console.warn("[SupabaseLoginRepository] revokeSession exception:", err.message);
+      return false;
+    }
+  }
+
+  async revokeAllUserSessions(userId: string): Promise<boolean> {
+    const supabase = getSupabase();
+    if (!supabase) return false;
+
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from("active_sessions")
+        .update({ is_active: false, revoked_at: nowIso })
+        .eq("user_id", userId)
+        .eq("is_active", true);
+
+      return !error;
+    } catch (err: any) {
+      console.warn("[SupabaseLoginRepository] revokeAllUserSessions exception:", err.message);
+      return false;
+    }
+  }
+
+  async updateProfileLastLogin(userId: string, ip?: string): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase) return;
+
+    try {
+      await supabase
+        .from("profiles")
+        .update({
+          last_login_at: new Date().toISOString(),
+          ...(ip ? { last_login_ip: ip } : {})
+        })
+        .eq("id", userId);
+    } catch (err: any) {
+      console.warn("[SupabaseLoginRepository] updateProfileLastLogin exception:", err.message);
+    }
+  }
+}
+

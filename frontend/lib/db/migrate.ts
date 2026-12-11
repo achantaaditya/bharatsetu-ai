@@ -50,8 +50,30 @@ export async function runDatabaseMigrations(): Promise<{
   try {
     client = await pool.connect();
 
-    // Execute the complete schema
-    await client.query(PRODUCTION_SCHEMA_SQL);
+    // Execute the complete schema with individual statement fallback
+    try {
+      await client.query(PRODUCTION_SCHEMA_SQL);
+    } catch (batchErr: any) {
+      console.warn("[Database Migration Batch Notice]: Running statements individually due to:", batchErr?.message);
+      await client.query("ROLLBACK").catch(() => {});
+      // Split by statement delimiters
+      const rawStatements = PRODUCTION_SCHEMA_SQL.split(/;\s*\n/);
+      for (const raw of rawStatements) {
+        const cleaned = raw
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim();
+
+        if (cleaned.length > 5) {
+          try {
+            await client.query(cleaned);
+          } catch (stmtErr: any) {
+            console.warn("[Statement warning]:", cleaned.slice(0, 60), stmtErr?.message);
+          }
+        }
+      }
+    }
 
     // Verify created tables
     const res = await client.query(`

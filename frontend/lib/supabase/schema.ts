@@ -281,6 +281,34 @@ export interface NotificationPreferenceTable {
   updated_at: string;
 }
 
+export interface UserLoginTable {
+  id: string;
+  user_id: string | null;
+  mobile: string;
+  login_method: "OTP_WHATSAPP" | "OTP_SMS" | "PASSWORD" | "SESSION_REFRESH";
+  status: "SUCCESS" | "FAILED";
+  failure_reason: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  device_type: string | null;
+  metadata?: Record<string, any> | null;
+  created_at: string;
+}
+
+export interface ActiveSessionTable {
+  id: string;
+  user_id: string;
+  session_token_hash: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  device_type: string | null;
+  is_active: boolean;
+  last_active_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  created_at: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -378,6 +406,16 @@ export interface Database {
         Row: NotificationPreferenceTable;
         Insert: Partial<NotificationPreferenceTable> & Pick<NotificationPreferenceTable, 'user_id'>;
         Update: Partial<NotificationPreferenceTable>;
+      };
+      user_logins: {
+        Row: UserLoginTable;
+        Insert: Partial<UserLoginTable> & Pick<UserLoginTable, 'mobile'>;
+        Update: Partial<UserLoginTable>;
+      };
+      active_sessions: {
+        Row: ActiveSessionTable;
+        Insert: Partial<ActiveSessionTable> & Pick<ActiveSessionTable, 'user_id' | 'session_token_hash' | 'expires_at'>;
+        Update: Partial<ActiveSessionTable>;
       };
     };
   };

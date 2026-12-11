@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import { DEMO_CATEGORIES } from "@/lib/demo-data";
 import { calculatePriorityScore } from "@/lib/priority";
 import {
@@ -20,6 +21,14 @@ import { fetchMandiPrices } from "@/lib/adapters/agriculture";
 import { processAIChat } from "@/lib/ai/provider";
 import { createAdminClient } from "@/lib/supabase/server";
 import { runDatabaseMigrations } from "@/lib/db/migrate";
+
+function getDeviceType(userAgent: string): string {
+  const ua = (userAgent || "").toLowerCase();
+  if (ua.includes("mobile") || ua.includes("android") || ua.includes("iphone")) return "Mobile";
+  if (ua.includes("tablet") || ua.includes("ipad")) return "Tablet";
+  if (ua.includes("macintosh") || ua.includes("windows") || ua.includes("linux")) return "Desktop";
+  return "Web / API";
+}
 
 const BACKEND_URL = process.env.BACKEND_URL;
 
@@ -128,6 +137,50 @@ export async function handleApiGet(req: NextRequest, path: string[]) {
       );
     }
     return NextResponse.json(user);
+  }
+
+  // Auth - Login History (GET)
+  if (endpoint === "auth/login-history") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value || "";
+    }
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
+    const limitParam = req.nextUrl.searchParams.get("limit");
+    const limit = limitParam ? parseInt(limitParam, 10) : 25;
+    const history = await db.logins.listLoginHistory(payload.userId || payload.mobile, limit);
+    return NextResponse.json({
+      success: true,
+      logins: history
+    });
+  }
+
+  // Auth - Active Sessions (GET)
+  if (endpoint === "auth/sessions") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value || "";
+    }
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
+    const sessions = await db.logins.getActiveSessions(payload.userId);
+    return NextResponse.json({
+      success: true,
+      sessions
+    });
   }
 
   // 3. Health Endpoints (GET)
@@ -650,6 +703,7 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
 
   if (endpoint === "auth/verify-otp") {
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1";
+    const userAgent = req.headers.get("user-agent") || "Browser / Mobile Client";
     const mobile = body.mobile || body.phone || body.phone_number;
     const otp = body.otp;
 
@@ -663,6 +717,20 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
     const result = await verifyOtp(mobile, otp, clientIp);
     if (!result.success) {
       const statusCode = result.errorCode === "RATE_LIMITED" ? 429 : 400;
+      const deviceType = getDeviceType(userAgent);
+      const normalizedMobile = normalizeIndianMobile(mobile) || mobile;
+
+      await db.logins.recordLogin({
+        mobile: normalizedMobile,
+        login_method: "OTP_WHATSAPP",
+        status: "FAILED",
+        failure_reason: result.error || "OTP verification failed",
+        ip_address: clientIp,
+        user_agent: userAgent,
+        device_type: deviceType,
+        metadata: { errorCode: result.errorCode }
+      }).catch((err) => console.warn("[Record Failed Login Error]:", err));
+
       return NextResponse.json(
         { success: false, error: result.error, code: result.errorCode },
         { status: statusCode }
@@ -696,6 +764,36 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
       name: user.full_name
     });
 
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const deviceType = getDeviceType(userAgent);
+
+    // Record successful login, active session, and profile login timestamp
+    await Promise.allSettled([
+      db.logins.recordLogin({
+        user_id: user.id,
+        mobile: normalized,
+        login_method: "OTP_WHATSAPP",
+        status: "SUCCESS",
+        ip_address: clientIp,
+        user_agent: userAgent,
+        device_type: deviceType,
+        metadata: {
+          role: user.role,
+          district: user.profile?.district || "Hyderabad",
+          state: user.profile?.state || "Telangana"
+        }
+      }),
+      db.logins.createSession({
+        user_id: user.id,
+        session_token_hash: tokenHash,
+        ip_address: clientIp,
+        user_agent: userAgent,
+        device_type: deviceType,
+        expires_in_seconds: 86400
+      }),
+      db.logins.updateProfileLastLogin(user.id, clientIp)
+    ]);
+
     const response = NextResponse.json({
       success: true,
       user,
@@ -716,9 +814,56 @@ export async function handleApiPost(req: NextRequest, path: string[]) {
   }
 
   if (endpoint === "auth/logout") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value;
+    }
+    if (token) {
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+      await db.logins.revokeSession(tokenHash).catch(() => {});
+    }
     const response = NextResponse.json({ success: true, message: "Logged out successfully" });
     response.cookies.delete("bharatsetu_token");
     return response;
+  }
+
+  if (endpoint === "auth/revoke-session") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value;
+    }
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
+    const sessionId = body.sessionId || body.id || body.tokenHash;
+    if (!sessionId) {
+      return NextResponse.json({ error: "Missing sessionId parameter" }, { status: 400 });
+    }
+
+    const success = await db.logins.revokeSession(sessionId);
+    return NextResponse.json({ success, message: success ? "Session revoked" : "Failed to revoke session" });
+  }
+
+  if (endpoint === "auth/revoke-all-sessions") {
+    let token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) {
+      token = req.cookies.get("bharatsetu_token")?.value;
+    }
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: "Session expired or invalid" }, { status: 401 });
+    }
+
+    const success = await db.logins.revokeAllUserSessions(payload.userId);
+    return NextResponse.json({ success, message: "All sessions revoked" });
   }
 
   // 2. Auth - Direct Login (Strictly requires OTP authentication)
